@@ -2,12 +2,16 @@ import { COPY } from '../data/copy.js';
 import { dateKey } from './utils.js';
 
 export const SAVE_KEY = 'hopeTree.save.v1';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export function newSave() {
   const today = dateKey(new Date());
   return {
     v: SCHEMA_VERSION,
+    anonId: null,
+    seenBottleIds: [],
+    hiddenBottles: [],
+    bottlesApi: '',
     born: today,
     day: 1,
     growth: 0,
@@ -90,7 +94,7 @@ export function migrateSave(raw) {
   const arrayFields = [
     'seasonOwned', 'owned', 'equipped', 'wishes', 'todos', 'letters', 'serials', 'achievements',
     'viewsOwned', 'potsOwned', 'propsOwned', 'propsEquipped',
-    'speciesOwned', 'forest', 'capsules'
+    'speciesOwned', 'forest', 'capsules', 'seenBottleIds', 'hiddenBottles'
   ];
   arrayFields.forEach((k) => {
     if (!Array.isArray(s[k])) s[k] = base[k];

@@ -36,7 +36,26 @@ npm run android:open # 用 Android Studio 打开 android/ 工程
 3. 在 Android Studio 顶部菜单点击 **Build → Build Bundle(s) / APK(s) → Build APK(s)**（上架 TapTap 买断制选 **Generate Signed Bundle / APK** 签正式包）。
 
 ### 方式二：零安装云端自动编 APK（GitHub Actions）
-已内置 `.github/workflows/build-android.yml`：将项目推到 GitHub 仓库后，进入仓库 **Actions → Build Android APK**，3 分钟左右即可直接下载 `hope-tree-android-apk` 安装到安卓手机。
+已内置 `.github/workflows/build-android.yml`：将项目推到 GitHub 仓库后，进入仓库 **Actions → Build Android APK**，2 分钟左右即可直接下载 `hope-tree-android-apk` 安装到安卓手机。
+
+---
+
+## 开启「真实玩家匿名漂流瓶」（免费 Serverless 后端）
+
+`server/` 目录已内置完整的 **Cloudflare Workers + D1 SQLite** 漂流瓶后端（免费额度每日 10 万次请求，含敏感词/广告过滤、每设备每日限发 5 条、送暖光、累计 2 次举报自动隐藏）：
+
+```bash
+cd server
+npm install
+npx wrangler login                             # 登录 Cloudflare（免费账号即可）
+npx wrangler d1 create hope-tree-bottles-db    # 创建数据库，把返回的 database_id 填进 server/wrangler.toml
+npm run db:init                                # 初始化数据表和 3 个种子瓶
+npm run deploy                                 # 上线并拿到 https://hope-tree-bottles.xxx.workers.dev
+```
+
+上线拿到地址后：
+- 本地开发：复制 `.env.example` 为 `.env`，填入 `VITE_BOTTLES_API=你的Workers地址`；
+- 云端 APK 打包：在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增变量 `VITE_BOTTLES_API` 填入该地址，重新跑一次 **Build Android APK** 即可让所有装了 APK 的真实玩家实时互寄漂流瓶！
 
 > 根目录仍保留单文件版 `希望小树.html` 作为独立备份，可直接双击打开。
 

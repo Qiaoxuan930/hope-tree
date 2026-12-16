@@ -25,6 +25,8 @@ jobs:
           java-version: 21
 
       - name: Install dependencies & sync Capacitor
+        env:
+          VITE_BOTTLES_API: ${{ vars.VITE_BOTTLES_API }}
         run: |
           npm ci || npm install
           npm run build

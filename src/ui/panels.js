@@ -7,6 +7,10 @@ import {
   persist, realSeason, SAVE_KEY, seasonKey, store
 } from '../core/state.js';
 import { smartReply } from '../core/ai.js';
+import {
+  fetchRandomBottle, formatTimeAgo, isOnlineBottlesEnabled,
+  reportBottle, sendBottleOnline, warmBottle
+} from '../core/bottlesApi.js';
 import { castBottle, checkAchievements, giveLetter, matchVisitorRecipes, pendingEcho, pickEvent, recordVisitor, rollDay, submitWish, summonByRecipe } from '../core/game.js';
 import { Sound } from '../audio/sound.js';
 import { canvasState } from '../render/layout.js';
@@ -159,8 +163,8 @@ export function panelWish(tab) {
   });
 }
 
-/* ============================ 面板：树洞 ============================ */
-let bottleIdx = -1;
+/* ============================ 面板：树洞（含真实玩家漂流瓶） ============================ */
+let currentBottle = null;
 export function panelHole() {
   const S = store.S, today = dateKey(new Date());
   const echo = pendingEcho();
@@ -194,10 +198,19 @@ export function panelHole() {
       '<div class="line">' + esc(S.bottleIn.text) + '</div></div>'
     : '';
 
+  const onlineTag = isOnlineBottlesEnabled() ? '真实玩家漂流海 · 已连通' : '树洞漂流 · 离线兼容模式';
+  const curFrom = currentBottle
+    ? esc(currentBottle.from + (currentBottle.createdAt ? ' · ' + formatTimeAgo(currentBottle.createdAt) : ''))
+    : onlineTag;
+  const curText = currentBottle ? esc(currentBottle.text) : '有些话是另一个房间的人放进水里的。你不认识他，但你们有点像。';
+
   openSheet('树洞', '你说过的话都在这里。实现了的盼头会在枝头结出微光果。',
     echoHtml + inbox + capHtml + '<div class="wish-list">' + rows + '</div>' +
-    '<div class="bottle"><div class="from">树洞漂流 · 来自另一个房间的人</div>' +
-    '<div class="line" id="bottleLine">有些话是别人丢下的。你不认识他，但你们有点像。</div>' +
+    '<div class="bottle"><div class="from" id="bottleFrom">' + curFrom + '</div>' +
+    '<div class="line" id="bottleLine">' + curText + '</div>' +
+    '<div id="bottleExtra" style="display:' + (currentBottle ? 'flex' : 'none') + ';justify-content:space-between;align-items:center;margin-top:10px;gap:8px">' +
+    '<button class="mini-btn plain" id="btnWarmBottle" style="padding:5px 11px;font-size:11px">♡ 送一点暖光' + (currentBottle && currentBottle.warms ? ' (' + currentBottle.warms + ')' : '') + '</button>' +
+    '<button class="mini-btn plain" id="btnReportBottle" style="padding:5px 10px;font-size:11px;opacity:.55">举报不适</button></div>' +
     '<div style="margin-top:12px;display:flex;gap:9px">' +
     '<button class="mini-btn plain" id="btnBottle" style="flex:1;white-space:nowrap">捡一个瓶子</button>' +
     '<button class="mini-btn plain" id="btnCast" style="flex:1;white-space:nowrap">丢一个下去</button></div></div>');
@@ -209,7 +222,7 @@ export function panelHole() {
       S.growth = Math.min(CONFIG.maxGrowth, S.growth + CONFIG.gain.echo);
       bumpStat('echoes');
       store.dirty.tree = true; persist(); refreshHud(); syncMotes();
-      Sound.chime();
+      Sound.chime(); hapticSuccess();
       burst(16, canvasState.L.treeBase.x, canvasState.L.treeBase.y - treeScale() * 0.55, 1.1);
       toast('枝头多了一颗发光的盼头果。微光 +' + CONFIG.glimmer.echoDone, true);
       panelHole();
@@ -222,28 +235,61 @@ export function panelHole() {
     });
   }
 
-  $('#btnBottle').addEventListener('click', () => {
-    let i = Math.floor(Math.random() * COPY.bottles.length);
-    if (i === bottleIdx) i = (i + 1) % COPY.bottles.length;
-    bottleIdx = i;
-    $('#bottleLine').textContent = COPY.bottles[i];
-    Sound.chime();
+  $('#btnBottle').addEventListener('click', async () => {
+    const btn = $('#btnBottle');
+    btn.disabled = true; btn.textContent = '打捞中…';
+    const b = await fetchRandomBottle();
+    currentBottle = b;
+    btn.disabled = false; btn.textContent = '捡一个瓶子';
+    $('#bottleFrom').textContent = b.from + (b.createdAt ? ' · ' + formatTimeAgo(b.createdAt) : (b.local ? ' · 本地' : ''));
+    $('#bottleLine').textContent = b.text;
+    $('#bottleExtra').style.display = 'flex';
+    const wBtn = $('#btnWarmBottle');
+    wBtn.disabled = false;
+    wBtn.textContent = '♡ 送一点暖光' + (b.warms ? ' (' + b.warms + ')' : '');
+    Sound.chime(); hapticLight();
     if (S.pickOn !== today) {
       S.pickOn = today; S.glimmers += 2; persist(); refreshHud();
       toast('瓶子底下压着 2 颗微光。', true);
     }
   });
 
+  $('#btnWarmBottle').addEventListener('click', async () => {
+    if (!currentBottle) return;
+    const wBtn = $('#btnWarmBottle');
+    wBtn.disabled = true;
+    const res = await warmBottle(currentBottle.id);
+    currentBottle.warms = (res && res.warms) ? res.warms : ((currentBottle.warms || 0) + 1);
+    wBtn.textContent = '♥ 已送出暖光 (' + currentBottle.warms + ')';
+    Sound.chime(); hapticLight();
+    toast('给这封匿名漂流瓶送去了一点暖光。', true);
+  });
+
+  $('#btnReportBottle').addEventListener('click', async () => {
+    if (!currentBottle) return;
+    await reportBottle(currentBottle.id);
+    currentBottle = null;
+    toast('已屏蔽并反馈这条漂流瓶。');
+    panelHole();
+  });
+
   $('#btnCast').addEventListener('click', () => {
-    openSheet('丢一个瓶子', '写一句话，它会被水带走。没有署名。',
-      '<textarea class="code-box" id="castBox" maxlength="40" spellcheck="false" style="height:74px;font-family:inherit;font-size:13px;color:rgba(243,232,213,.85)" placeholder="给不认识的人留一句"></textarea>' +
+    openSheet('丢一个瓶子', '写一句话（3–40 字），它会匿名漂向另一位玩家的窗外。请不要留联系方式。',
+      '<textarea class="code-box" id="castBox" maxlength="40" spellcheck="false" style="height:74px;font-family:inherit;font-size:13px;color:rgba(243,232,213,.85)" placeholder="给不认识的人留一句温柔的话"></textarea>' +
       '<div style="margin-top:12px"><button class="mini-btn" id="btnCastGo" style="width:100%">放进水里</button></div>');
     $('#castBox').focus();
-    $('#btnCastGo').addEventListener('click', () => {
+    $('#btnCastGo').addEventListener('click', async () => {
       const v = $('#castBox').value.trim();
-      if (!v) { toast('哪怕三个字也行。'); return; }
-      castBottle(v); Sound.chime();
-      toast('瓶子漂走了。也许有人会在某个夜里捡到。', true);
+      const goBtn = $('#btnCastGo');
+      goBtn.disabled = true; goBtn.textContent = '放进水里…';
+      const res = await sendBottleOnline(v);
+      if (!res.ok) {
+        goBtn.disabled = false; goBtn.textContent = '放进水里';
+        toast(res.error || '发送失败，请换一句话试试。');
+        return;
+      }
+      castBottle(v); Sound.chime(); hapticLight();
+      toast(res.msg, true);
       panelHole();
     });
   });
@@ -679,11 +725,11 @@ export function panelShare(tab) {
 }
 
 export function panelPrivacy(onAccept) {
-  openSheet('隐私与单机说明', '在推开这扇窗之前，有几句很短的话想告诉你：',
+  openSheet('隐私与漂流瓶说明', '在推开这扇窗之前，有几句很短的话想告诉你：',
     '<div style="font-size:13px;line-height:1.95;color:rgba(243,232,213,.76)">' +
-    '1. 《希望小树》是一款<b>纯单机治愈游戏</b>，所有盼头、待办、树洞记录和存档均仅保存在你自己的设备本地。<br>' +
-    '2. 我们<b>不收集、不上传任何个人身份信息</b>，无广告追踪，无联网强制账号。<br>' +
-    '3. 当你主动点击“保存/分享图片”时，才会调用系统分享功能导出纪念卡片。<br>' +
+    '1. 你的小树、盼头日记、轻待办和存档均<b>仅保存在你自己的设备本地</b>，无需账号登录。<br>' +
+    '2. 只有当你主动在「树洞」使用<b>匿名漂流瓶</b>功能时，才会发送你写下的那句匿名短句（不含任何个人身份信息），如遇不适内容可随时一键举报屏蔽。<br>' +
+    '3. 无广告追踪、不收集手机号或通讯录；主动点“保存/分享图片”时才会调用系统分享导出卡片。<br>' +
     '4. 卸载应用会清空本地存档，换机前可在「设置 → 存档」中复制备份。</div>' +
     '<div class="hr"></div>' +
     '<button class="mini-btn" id="btnAgreePrivacy" style="width:100%">我知道了，进入窗边</button>');
