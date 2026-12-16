@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">希望小树</string>
+    <string name="title_activity_main">希望小树</string>
+    <string name="package_name">com.hopetree.game</string>
+    <string name="custom_url_scheme">com.hopetree.game</string>
+</resources>

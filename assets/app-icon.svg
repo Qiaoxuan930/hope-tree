@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172236"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe7b2" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#f6cf95" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="96" y="72" width="320" height="368" rx="20" fill="#1D2A42" stroke="#313B4F" stroke-width="14"/>
+  <line x1="256" y1="78" x2="256" y2="434" stroke="#283142" stroke-width="10"/>
+  <line x1="102" y1="228" x2="410" y2="228" stroke="#283142" stroke-width="10"/>
+  <circle cx="336" cy="148" r="68" fill="url(#moonGlow)"/>
+  <circle cx="336" cy="148" r="28" fill="#F8E2B4"/>
+  <ellipse cx="256" cy="236" rx="86" ry="72" fill="#5B7B4A"/>
+  <ellipse cx="220" cy="218" rx="54" ry="48" fill="#799B63"/>
+  <ellipse cx="282" cy="208" rx="50" ry="44" fill="#93B77B"/>
+  <path d="M256 348 L256 226 M256 276 L210 236 M256 258 L298 224" stroke="#4A3628" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="210" cy="236" r="10" fill="#FFE9B5"/>
+  <circle cx="298" cy="224" r="9" fill="#FFE9B5"/>
+  <path d="M188 338 L324 338 L306 420 L206 420 Z" fill="#8C634E"/>
+  <rect x="178" y="324" width="156" height="24" rx="10" fill="#A37760"/>
+</svg>
