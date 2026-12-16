@@ -5,4 +5,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "hope-tree-bottles-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "40646443-1ade-4e3d-9c48-b067ae1a17f5"

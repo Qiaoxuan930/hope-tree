@@ -6,7 +6,7 @@ import { persist, store } from './state.js';
  * 部署好 server/（Cloudflare Workers）后，把网址填到 .env 的 VITE_BOTTLES_API 或这里即可立即启用全服互通。
  * 未配置或断网时自动无感退回本地精选漂流池。
  */
-const DEFAULT_API = (import.meta.env && import.meta.env.VITE_BOTTLES_API) || '';
+const DEFAULT_API = (import.meta.env && import.meta.env.VITE_BOTTLES_API) || 'https://hope-tree-bottles.hopetree-qiaoxuan.workers.dev';
 
 const LOCAL_BLOCK = [
   /https?:\/\/|www\.|\.com|\.cn/i,
