@@ -11,6 +11,7 @@ import {
 } from './core/game.js';
 import { Sound } from './audio/sound.js';
 import { canvasState, clearLayers, computeLayout, initCanvas } from './render/layout.js';
+import { initArtAssets } from './render/artLoader.js';
 import { getTree, treeScale } from './render/tree.js';
 import { buildCity, fogStrokes, makeWeatherParticles } from './render/environment.js';
 import { catHitPos, eventLetterPos, ornamentAnchors, propPositions, visitorPos, wishFruitCoords } from './render/entities.js';
@@ -258,6 +259,7 @@ function boot() {
   store.S = loadSave();
   Sound.enabled = store.S.sound !== false;
   initCanvas();
+  initArtAssets();
   initDomRefs();
   initModal();
   initAI();

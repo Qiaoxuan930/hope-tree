@@ -102,15 +102,16 @@ export const Sound = {
     this.waveGain = g;
   },
   startNight() {
+    // 去掉刺耳的高频正弦电子虫鸣，改成隔窗听到的极轻晚风声
     const ac = this.ac;
-    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = 3920;
-    const lfo = ac.createOscillator(); lfo.frequency.value = 5.5;
-    const mod = ac.createGain(); mod.gain.value = 0.45;
-    const amp = ac.createGain(); amp.gain.value = 0.5;
-    lfo.connect(mod); mod.connect(amp.gain);
+    const src = ac.createBufferSource(); src.buffer = this.noise(); src.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 1.4;
+    const lfo = ac.createOscillator(); lfo.frequency.value = 0.08;
+    const lg = ac.createGain(); lg.gain.value = 180;
+    lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
     const g = ac.createGain(); g.gain.value = 0;
-    o.connect(amp); amp.connect(g); g.connect(this.master);
-    o.start(); lfo.start();
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start();
     this.nightGain = g;
   },
   applyMixer() {
@@ -120,10 +121,10 @@ export const Sound = {
     const mood = COPY.moods.find((m) => m.id === S.mood) || COPY.moods[0];
     const m = S.mixer;
     if (this.rainGain) this.rainGain.gain.setTargetAtTime(0.22 * m.rain * mood.rainMul, t, 0.35);
-    if (this.rainHiGain) this.rainHiGain.gain.setTargetAtTime(0.03 * m.rain * mood.rainMul, t, 0.35);
-    if (this.fireGain) this.fireGain.gain.setTargetAtTime(0.32 * m.fire, t, 0.35);
-    if (this.waveGain) this.waveGain.gain.setTargetAtTime(0.26 * m.wave, t, 0.35);
-    if (this.nightGain) this.nightGain.gain.setTargetAtTime(0.012 * m.night, t, 0.35);
+    if (this.rainHiGain) this.rainHiGain.gain.setTargetAtTime(0.025 * m.rain * mood.rainMul, t, 0.35);
+    if (this.fireGain) this.fireGain.gain.setTargetAtTime(0.28 * m.fire, t, 0.35);
+    if (this.waveGain) this.waveGain.gain.setTargetAtTime(0.24 * m.wave, t, 0.35);
+    if (this.nightGain) this.nightGain.gain.setTargetAtTime(0.14 * m.night, t, 0.35);
   },
   note(freq, when, dur, vel, style) {
     const ac = this.ac; if (!ac) return;
@@ -131,13 +132,13 @@ export const Sound = {
     const st = style || (store.S && store.S.musicStyle) || 'piano';
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vel || 0.1, t + (st === 'radio' ? 0.12 : 0.014));
+    g.gain.exponentialRampToValueAtTime(vel || 0.09, t + (st === 'radio' ? 0.14 : 0.026));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     const f = ac.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.value = st === 'musicbox' ? 4200 : st === 'guitar' ? 1450 : st === 'radio' ? 1150 : 1900 + Math.random() * 700;
-    f.Q.value = 0.5;
+    f.frequency.value = st === 'musicbox' ? 2400 : st === 'guitar' ? 1150 : st === 'radio' ? 920 : 1450 + Math.random() * 450;
+    f.Q.value = 0.45;
     g.connect(f); f.connect(this.master); f.connect(this.wet);
 
     const partials = st === 'musicbox'
@@ -217,16 +218,19 @@ export const Sound = {
     this.note(freq * 0.5, t + 0.04, 2.1, 0.035, 'piano');
   },
   purr() {
+    // 柔雾低频噪声呼噜，彻底去掉电子锯齿感
     const ac = this.ac; if (!ac || !this.enabled) return;
     const t = ac.currentTime + 0.01;
-    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 28;
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140;
+    const src = ac.createBufferSource(); src.buffer = this.noise();
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 110;
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.08, t + 0.18);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-    o.connect(lp); lp.connect(g); g.connect(this.master);
-    o.start(t); o.stop(t + 1.2);
+    g.gain.linearRampToValueAtTime(0.28, t + 0.25);
+    g.gain.linearRampToValueAtTime(0.08, t + 0.65);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.95);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 1.4);
   },
   setEnabled(on) {
     this.enabled = on;

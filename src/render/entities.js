@@ -295,16 +295,16 @@ export function drawCat(g) {
   g.fillStyle = 'rgba(0,0,0,.44)';
   g.beginPath(); g.ellipse(0, 0, s * 0.52, s * 0.11, 0, 0, TAU); g.fill();
 
-  // 1. 蓬松卷尾（从右侧绕到身旁，轻轻摆动）
+  // 1. 蓬松卷尾（降饱和夜色融合，消除贴纸感）
   const tailWag = Math.sin(time * (awake ? 2.6 : 1.1)) * s * 0.06;
   g.lineCap = 'round';
-  g.strokeStyle = '#a46534';
+  g.strokeStyle = '#7e5230';
   g.lineWidth = s * 0.14;
   g.beginPath();
   g.moveTo(s * 0.32, -s * 0.16);
   g.bezierCurveTo(s * 0.66, -s * 0.22 + tailWag, s * 0.64, -s * 0.52 + tailWag, s * 0.46, -s * 0.58 + tailWag);
   g.stroke();
-  g.strokeStyle = '#f3e1c6';
+  g.strokeStyle = '#ccbca4';
   g.lineWidth = s * 0.105;
   g.beginPath();
   g.moveTo(s * 0.53, -s * 0.52 + tailWag);
@@ -314,11 +314,11 @@ export function drawCat(g) {
   g.save();
   g.scale(1, breathe);
 
-  // 2. 坐姿圆润梨形身体（暖橘水彩渐变）
-  const bodyG = g.createRadialGradient(-s * 0.14, -s * 0.42, s * 0.08, 0, -s * 0.32, s * 0.58);
-  bodyG.addColorStop(0, '#e3a565');
-  bodyG.addColorStop(0.58, '#c27e42');
-  bodyG.addColorStop(1, '#854f25');
+  // 2. 坐姿圆润梨形身体（左侧受暖烛光，右侧融入夜色暗蓝阴影）
+  const bodyG = g.createRadialGradient(-s * 0.18, -s * 0.44, s * 0.08, s * 0.06, -s * 0.30, s * 0.62);
+  bodyG.addColorStop(0, '#c28a56');
+  bodyG.addColorStop(0.55, '#96643a');
+  bodyG.addColorStop(1, '#4c3424');
   g.fillStyle = bodyG;
   g.beginPath();
   g.moveTo(-s * 0.38, -s * 0.06);
@@ -329,7 +329,7 @@ export function drawCat(g) {
   g.fill();
 
   // 身体两侧淡淡虎斑条纹
-  g.strokeStyle = 'rgba(105,56,22,.34)';
+  g.strokeStyle = 'rgba(68,38,18,.38)';
   g.lineWidth = Math.max(1.2, s * 0.042);
   [-0.36, -0.24].forEach((yy) => {
     g.beginPath();
@@ -338,58 +338,53 @@ export function drawCat(g) {
     g.stroke();
   });
 
-  // 奶油白小胸毛
-  g.fillStyle = '#f3e3ca';
+  // 柔暗奶油胸毛与小爪（不再惨白）
+  g.fillStyle = '#d3c2aa';
   g.beginPath();
   g.ellipse(0, -s * 0.28, s * 0.17, s * 0.21, 0, 0, TAU);
   g.fill();
 
-  // 3. 一对并拢在身前的小白爪
-  g.fillStyle = '#f6e8d2';
+  g.fillStyle = '#d7c7b0';
   g.beginPath();
   g.ellipse(-s * 0.11, -s * 0.05, s * 0.105, s * 0.065, -0.06, 0, TAU);
   g.ellipse(s * 0.11, -s * 0.05, s * 0.105, s * 0.065, 0.06, 0, TAU);
   g.fill();
-  g.strokeStyle = 'rgba(155,112,76,.35)';
+  g.strokeStyle = 'rgba(110,78,52,.38)';
   g.lineWidth = Math.max(0.7, s * 0.016);
   g.beginPath();
   g.moveTo(-s * 0.11, -s * 0.08); g.lineTo(-s * 0.11, -s * 0.01);
   g.moveTo(s * 0.11, -s * 0.08); g.lineTo(s * 0.11, -s * 0.01);
   g.stroke();
 
-  // 4. 圆润猫头 + 软耳朵（自然坐落在肩颈上）
+  // 4. 圆润猫头 + 软耳朵
   const hy = -s * 0.68;
-  const headG = g.createRadialGradient(-s * 0.12, hy - s * 0.08, s * 0.04, 0, hy, s * 0.36);
-  headG.addColorStop(0, '#eab072');
-  headG.addColorStop(0.65, '#c88446');
-  headG.addColorStop(1, '#92582b');
+  const headG = g.createRadialGradient(-s * 0.16, hy - s * 0.08, s * 0.04, s * 0.06, hy, s * 0.38);
+  headG.addColorStop(0, '#c8915b');
+  headG.addColorStop(0.62, '#9a683e');
+  headG.addColorStop(1, '#583b28');
 
-  // 左耳与右耳（圆角轮廓）
-  g.fillStyle = '#c57f42';
+  g.fillStyle = '#99673d';
   [[-1, -0.22], [1, 0.22]].forEach(([dir]) => {
     g.beginPath();
     g.moveTo(dir * s * 0.27, hy - s * 0.10);
     g.quadraticCurveTo(dir * s * 0.33, hy - s * 0.36, dir * s * 0.24, hy - s * 0.37);
     g.quadraticCurveTo(dir * s * 0.14, hy - s * 0.36, dir * s * 0.08, hy - s * 0.22);
     g.closePath(); g.fill();
-    // 柔粉耳内
-    g.fillStyle = 'rgba(242,185,168,.55)';
+    g.fillStyle = 'rgba(205,152,138,.42)';
     g.beginPath();
     g.moveTo(dir * s * 0.24, hy - s * 0.14);
     g.quadraticCurveTo(dir * s * 0.27, hy - s * 0.30, dir * s * 0.22, hy - s * 0.31);
     g.quadraticCurveTo(dir * s * 0.16, hy - s * 0.30, dir * s * 0.12, hy - s * 0.20);
     g.closePath(); g.fill();
-    g.fillStyle = '#c57f42';
+    g.fillStyle = '#99673d';
   });
 
-  // 圆脸颊（略宽的柔和椭圆，更显软萌）
   g.fillStyle = headG;
   g.beginPath();
   g.ellipse(0, hy, s * 0.31, s * 0.26, 0, 0, TAU);
   g.fill();
 
-  // 浅奶油色小嘴套
-  g.fillStyle = 'rgba(248,236,214,.78)';
+  g.fillStyle = 'rgba(218,202,178,.72)';
   g.beginPath();
   g.ellipse(-s * 0.06, hy + s * 0.09, s * 0.085, s * 0.06, 0, 0, TAU);
   g.ellipse(s * 0.06, hy + s * 0.09, s * 0.085, s * 0.06, 0, 0, TAU);
@@ -564,13 +559,13 @@ export function drawVisitor(g) {
     g.save(); g.translate(p.x, p.y);
     g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 2, 11, 3, 0, 0, TAU); g.fill();
     const sg = g.createRadialGradient(-3, -8, 1, 0, -6, 11);
-    sg.addColorStop(0, '#f4f8fc'); sg.addColorStop(1, '#bccbd9');
+    sg.addColorStop(0, '#bfcddd'); sg.addColorStop(1, '#79899c');
     g.fillStyle = sg;
     g.beginPath(); g.arc(0, -6, 9.5, 0, TAU); g.fill();
     g.beginPath(); g.arc(0, -17.5, 6.5, 0, TAU); g.fill();
-    g.strokeStyle = '#6c5340'; g.lineWidth = 1.2; g.lineCap = 'round';
+    g.strokeStyle = '#5a4638'; g.lineWidth = 1.2; g.lineCap = 'round';
     g.beginPath(); g.moveTo(-8, -8); g.lineTo(-14, -12); g.moveTo(8, -8); g.lineTo(14, -12); g.stroke();
-    g.fillStyle = '#c85a48';
+    g.fillStyle = '#9c4c3f';
     g.beginPath(); g.roundRect(-5.8, -12.4, 11.6, 2.8, 1.4); g.fill();
     g.beginPath(); g.moveTo(2.5, -10.5); g.lineTo(5.8, -5); g.lineTo(3, -4.5); g.lineTo(0.8, -10); g.closePath(); g.fill();
     g.fillStyle = '#252a34'; g.beginPath(); g.arc(-2.2, -18.5, 1.05, 0, TAU); g.arc(2.2, -18.5, 1.05, 0, TAU); g.fill();

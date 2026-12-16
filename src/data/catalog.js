@@ -31,12 +31,12 @@ export const CATALOG = {
     { id: 'pine',   name: '冬日雪松', seed: 0x2B6F88, price: 220, desc: '深青针叶，一年四季都很沉稳。',   leaf: ['#3d5c54', '#4b6e64', '#2f4b44', '#5c7e73'], flower: '#d9edf2', fruit: '#8c6b4a' }
   ],
   visitors: [
-    { id: 'cat',     name: '窗台橘猫',   hint: '线索：点亮蜡烛 + 窗台摆上「小碟热牛奶」（或雨夜偶遇）',     keepsake: '一撮暖软的猫毛',     line: '猫翻了个身，尾巴搭在你手边。' },
-    { id: 'sparrow', name: '躲雨麻雀',   hint: '线索：雨夜时「吹灭蜡烛」保持安静，它会落上横档',           keepsake: '一根灰色绒羽',       line: '麻雀抖了抖翅膀，蹭掉两滴水。' },
-    { id: 'owl',     name: '夜枭',       hint: '线索：换上「雪夜山林」窗景（或星空夜吹灭蜡烛）',           keepsake: '一颗干松果',         line: '它歪头看了你三秒，慢慢闭上眼。' },
-    { id: 'firefly', name: '萤火虫群',   hint: '线索：挂上「铜铃铛/玻璃风铃」+ 混音台调高「夏夜虫鸣」',    keepsake: '发微光的空玻璃瓶',   line: '几只萤火虫绕着树梢转了一圈。' },
-    { id: 'plane',   name: '折纸飞机',   hint: '线索：窗台摆上「小唱片机」+ 切换「深夜木吉他/温暖电台」',  keepsake: '写着半句话的折痕纸', line: '不知哪扇窗飞来的纸飞机，安静停着。' },
-    { id: 'snowman', name: '窗角小雪人', hint: '线索：落雪天，或切到「冬」季并点亮蜡烛',                     keepsake: '一颗不会化的冰晶',   line: '很小一个雪人，眼睛是两粒黑籽。' }
+    { id: 'cat',     name: '橘猫',     hint: '点着蜡烛，窗台放一碟温牛奶。',           keepsake: '一撮猫毛',     line: '它翻了个身，尾巴搭在你手边。' },
+    { id: 'sparrow', name: '麻雀',     hint: '下雨时吹灭蜡烛，屋里暗一点。',           keepsake: '一根绒羽',     line: '它抖了抖翅膀，蹭掉两滴水。' },
+    { id: 'owl',     name: '夜枭',     hint: '换到雪夜山林，或晴夜吹灭蜡烛。',         keepsake: '一颗松果',     line: '它看了你三秒，又闭上眼。' },
+    { id: 'firefly', name: '萤火虫',   hint: '挂上铃铛，把窗外晚风调大一点。',         keepsake: '空玻璃瓶',     line: '几只萤火虫绕着枝头转了一圈。' },
+    { id: 'plane',   name: '纸飞机',   hint: '摆上唱片机，放吉他或旧电台。',           keepsake: '折痕便签',     line: '不知哪扇窗飞来的，安静停着。' },
+    { id: 'snowman', name: '小雪人',   hint: '下雪的日子，或者冬天点亮蜡烛。',         keepsake: '一颗冰晶',     line: '很小一个，眼睛是两粒黑籽。' }
   ],
   musicStyles: [
     { id: 'piano',    name: '雨夜钢琴', desc: '缓慢而留白的五声琴音' },

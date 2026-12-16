@@ -42,21 +42,20 @@ export function panelWish(tab) {
     const listHtml = todayTodos.length
       ? todayTodos.map((t) =>
         '<div class="visitor-card' + (t.done ? ' seen' : '') + '" data-td="' + t.id + '" style="cursor:pointer;padding:10px 12px">' +
-        '<div class="ic" style="flex:0 0 28px;height:28px;font-size:13px">' + (t.done ? '✦' : '○') + '</div>' +
-        '<div class="info"><div class="nm" style="' + (t.done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(t.t) + '</div>' +
-        '<div class="ds">' + (t.done ? '已完成 · 枝头结了一颗微光果' : '点一下勾选完成 · 微光 +4') + '</div></div></div>'
+        '<div class="ic" style="flex:0 0 26px;height:26px;font-size:12px">' + (t.done ? '✓' : '·') + '</div>' +
+        '<div class="info"><div class="nm" style="' + (t.done ? 'text-decoration:line-through;opacity:.5' : '') + '">' + esc(t.t) + '</div>' +
+        '<div class="ds">' + (t.done ? '做完了' : '点一下划掉') + '</div></div></div>'
       ).join('')
-      : '<div class="empty" style="padding:14px 0">今天还没定小事。写 1–3 件很轻的就行，做完就结一颗发光果。</div>';
+      : '<div class="empty" style="padding:14px 0">今天还没写小事。记一两件做得到的就行。</div>';
 
     const canAdd = todayTodos.length < 3;
     const addBox = canAdd
       ? '<div style="display:flex;gap:8px;margin-top:10px">' +
-        '<input id="todoIn" maxlength="26" placeholder="比如：喝够三杯水 / 读完十页书" style="flex:1;padding:10px 12px;border-radius:12px;background:rgba(8,12,19,.6);border:1px solid rgba(243,232,213,.14);color:var(--cream);font-family:var(--serif);font-size:13.5px;outline:none">' +
-        '<button class="mini-btn" id="btnAddTodo" style="padding:9px 14px">记下</button></div>'
-      : '<p class="tip" style="text-align:center;margin-top:10px">今天已经记满 3 件小事了，不用太赶。</p>';
+        '<input id="todoIn" maxlength="26" placeholder="比如：早点洗漱 / 读十页书" style="flex:1;padding:9px 12px;border-radius:6px;background:rgba(255,252,245,.66);border:1px solid rgba(72,56,40,.18);color:#2e241b;font-family:var(--serif);font-size:13.5px;outline:none">' +
+        '<button class="mini-btn" id="btnAddTodo" style="padding:8px 14px">记下</button></div>'
+      : '<p class="tip" style="text-align:center;margin-top:10px">三件够了。</p>';
 
-    openSheet('今日轻待办', '不用列长清单，每天最多 3 件小事。勾掉一件，树枝就亮一颗果子。',
-      tabsHtml + listHtml + addBox);
+    openSheet('今日小事', '每天最多记三件，做完就划掉。', tabsHtml + listHtml + addBox);
     document.querySelectorAll('[data-wtab]').forEach((b) => b.addEventListener('click', () => panelWish(b.dataset.wtab)));
     document.querySelectorAll('[data-td]').forEach((node) => {
       node.addEventListener('click', () => {
@@ -71,7 +70,7 @@ export function panelWish(tab) {
         Sound.playGlowNote(4);
         hapticSuccess();
         burst(16, canvasState.L.treeBase.x, canvasState.L.treeBase.y - treeScale() * 0.55, 1.1);
-        toast('完成「' + item.t + '」！枝头结出一颗微光果 · 微光 +4', true);
+        toast('划掉了「' + item.t + '」。', true);
         panelWish('todo');
       });
     });
@@ -170,7 +169,7 @@ export function panelHole() {
   const echo = pendingEcho();
   const echoHtml = echo
     ? '<div class="echo-card"><div class="tag">盼头回响 · ' + echo.d.slice(5).replace('-', '.') + '</div>' +
-      '<div class="txt">「' + esc(echo.t) + '」<br><span style="font-size:12px;color:rgba(243,232,213,.48)">后来怎么样了？</span></div>' +
+      '<div class="txt">「' + esc(echo.t) + '」<br><span style="font-size:12px;color:#7e6e5c">后来怎么样了？</span></div>' +
       '<div class="acts"><button class="mini-btn" id="btnEchoDone">做到了 · 结颗果子</button>' +
       '<button class="mini-btn plain" id="btnEchoTry">还在路上</button></div></div>'
     : '';
@@ -187,11 +186,11 @@ export function panelHole() {
 
   const rows = S.wishes.length
     ? S.wishes.slice(0, 40).map((w) => {
-      const badge = w.echo === 'done' ? '<span class="badge">✦ 已实现</span>' : (w.echo === 'try' ? '<span class="badge" style="opacity:.65">在路上</span>' : '');
+      const badge = w.echo === 'done' ? '<span class="badge">实现了</span>' : (w.echo === 'try' ? '<span class="badge" style="opacity:.6">在路上</span>' : '');
       return '<div class="wish-row"><span class="d">' + w.d.slice(5).replace('-', '.') + '</span>' +
         '<span class="t">' + esc(w.t) + badge + '</span></div>';
     }).join('')
-    : '<div class="empty">树洞还是空的。<br>写一句明天的小盼头，它会替你收着。</div>';
+    : '<div class="empty">树洞还是空的。</div>';
 
   const inbox = (S.bottleIn && S.bottleIn.d === today)
     ? '<div class="bottle" style="margin-top:0;margin-bottom:14px"><div class="from">' + esc(S.bottleIn.from) + '</div>' +
@@ -275,7 +274,7 @@ export function panelHole() {
 
   $('#btnCast').addEventListener('click', () => {
     openSheet('丢一个瓶子', '写一句话（3–40 字），它会匿名漂向另一位玩家的窗外。请不要留联系方式。',
-      '<textarea class="code-box" id="castBox" maxlength="40" spellcheck="false" style="height:74px;font-family:inherit;font-size:13px;color:rgba(243,232,213,.85)" placeholder="给不认识的人留一句温柔的话"></textarea>' +
+      '<textarea class="code-box" id="castBox" maxlength="40" spellcheck="false" style="height:74px;font-family:inherit;font-size:13px;color:#2e241b" placeholder="给不认识的人留一句温柔的话"></textarea>' +
       '<div style="margin-top:12px"><button class="mini-btn" id="btnCastGo" style="width:100%">放进水里</button></div>');
     $('#castBox').focus();
     $('#btnCastGo').addEventListener('click', async () => {
@@ -297,12 +296,12 @@ export function panelHole() {
 
 /* ============================ 面板：布置工坊 ============================ */
 function ornSvg(id) {
-  if (id === 'star') return '<svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.2l5.9-.8z" fill="rgba(255,230,180,.9)"/></svg>';
-  if (id === 'bell') return '<svg viewBox="0 0 24 24"><path d="M12 3c3 0 4.6 2.2 4.6 5.2 0 3.6 1.4 5 1.4 5H6s1.4-1.4 1.4-5C7.4 5.2 9 3 12 3z" fill="rgba(212,160,80,.9)"/><circle cx="12" cy="15.6" r="1.4" fill="rgba(255,220,160,.9)"/></svg>';
-  if (id === 'crane') return '<svg viewBox="0 0 24 24"><path d="M12 4 21 12 12 20 3 12z" fill="rgba(245,238,226,.85)"/><path d="M12 4 21 12 12 12z" fill="rgba(255,255,255,.55)"/></svg>';
-  if (id === 'dream') return '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="6.2" fill="none" stroke="rgba(246,207,149,.9)" stroke-width="1.6"/><path d="M8 16v4M12 16v5M16 16v4" stroke="rgba(246,207,149,.7)" stroke-width="1.3"/></svg>';
-  if (id === 'chime') return '<svg viewBox="0 0 24 24"><path d="M7 11a5 5 0 0 1 10 0v2H7z" fill="rgba(200,232,255,.65)" stroke="rgba(220,240,255,.9)" stroke-width="1.2"/><rect x="11" y="14" width="2" height="6" fill="rgba(246,207,149,.85)"/></svg>';
-  return '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="11.5" rx="6" ry="7.5" fill="rgba(200,70,50,.9)"/><rect x="8" y="2.6" width="8" height="2.2" rx="1" fill="rgba(246,207,149,.9)"/><rect x="8" y="19.2" width="8" height="2.2" rx="1" fill="rgba(246,207,149,.9)"/></svg>';
+  if (id === 'star') return '<svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.2l5.9-.8z" fill="#c79546" stroke="#7d5924" stroke-width=".8"/></svg>';
+  if (id === 'bell') return '<svg viewBox="0 0 24 24"><path d="M12 3c3 0 4.6 2.2 4.6 5.2 0 3.6 1.4 5 1.4 5H6s1.4-1.4 1.4-5C7.4 5.2 9 3 12 3z" fill="#b47e34"/><circle cx="12" cy="15.6" r="1.4" fill="#7d5320"/></svg>';
+  if (id === 'crane') return '<svg viewBox="0 0 24 24"><path d="M12 4 21 12 12 20 3 12z" fill="#fbf6eb" stroke="#857360" stroke-width="1.1"/><path d="M12 4 21 12 12 12z" fill="#e5d9c3"/></svg>';
+  if (id === 'dream') return '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="6.2" fill="none" stroke="#8f6434" stroke-width="1.5"/><path d="M8 16v4M12 16v5M16 16v4" stroke="#8f6434" stroke-width="1.2"/></svg>';
+  if (id === 'chime') return '<svg viewBox="0 0 24 24"><path d="M7 11a5 5 0 0 1 10 0v2H7z" fill="rgba(116,158,190,.42)" stroke="#5c829e" stroke-width="1.2"/><rect x="11" y="14" width="2" height="6" fill="#9e533e"/></svg>';
+  return '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="11.5" rx="6" ry="7.5" fill="#b24533"/><rect x="8" y="2.6" width="8" height="2.2" rx="1" fill="#7a522a"/><rect x="8" y="19.2" width="8" height="2.2" rx="1" fill="#7a522a"/></svg>';
 }
 
 export function panelWorkshop(tab) {
@@ -369,7 +368,7 @@ export function panelWorkshop(tab) {
   }
 
   openSheet('窗边布置', '所有物品都用微光在游戏里慢慢换，没有内购墙。',
-    tabsHtml + body + '<p class="tip" style="margin-top:18px;text-align:center">手里的微光：<b style="color:#f6cf95">' + S.glimmers + '</b></p>');
+    tabsHtml + body + '<p class="tip" style="margin-top:18px;text-align:center">手里的微光：<b style="color:#9e533e">' + S.glimmers + '</b></p>');
 
   document.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => panelWorkshop(b.dataset.stab)));
   document.querySelectorAll('[data-orn]').forEach((node) => {
@@ -517,17 +516,17 @@ export function panelOutside(tab) {
         (rec.keepsake ? '<div class="ks">纪念物：' + v.keepsake + '</div>' : (rec.count ? '<div class="ds">再来一次就会留下纪念物</div>' : '')) + '</div></div>';
     }).join('');
     const summonBox = '<div class="echo-card" style="margin-bottom:12px">' +
-      '<div class="tag">配方引客 · 轻探索</div>' +
+      '<div class="tag">窗外动静</div>' +
       '<div class="txt" style="font-size:13px;margin-bottom:10px">' +
-      (matched.length ? '现在的窗边布置（蜡烛/摆件/窗景/声音）正悄悄吸引着某位访客…' : '试着开关蜡烛、更换窗台摆件、窗景或白噪音，来引出不同访客。') + '</div>' +
-      '<button class="mini-btn" id="btnSummon" style="width:100%">按当前布置静候访客</button></div>';
-    openSheet('窗外', '已遇见 ' + seenCount + ' / ' + COPY.visitors.length + ' 位窗边访客。按线索布置窗边，就能把它们请来。', tabsHtml + summonBox + cards);
+      (matched.length ? '窗台现在的样子，好像引来了谁。' : '换换蜡烛、摆件或声音，等一会儿看看。') + '</div>' +
+      '<button class="mini-btn" id="btnSummon" style="width:100%">往窗外看一眼</button></div>';
+    openSheet('窗外', '见过 ' + seenCount + ' / ' + COPY.visitors.length + ' 位访客。', tabsHtml + summonBox + cards);
     document.querySelectorAll('[data-otab]').forEach((b) => b.addEventListener('click', () => panelOutside(b.dataset.otab)));
     $('#btnSummon').addEventListener('click', () => {
       const v = summonByRecipe();
-      if (!v) { toast('窗外很安静，试着照线索调一下蜡烛、摆件或声音吧。'); return; }
+      if (!v) { toast('外面静悄悄的，还没谁来。'); return; }
       Sound.chime(); closeSheet();
-      toast('窗边有了动静——「' + v.name + '」被你的布置吸引来了！', true);
+      toast(v.name + '来到窗边了。', true);
     });
     return;
   }
@@ -685,16 +684,16 @@ export function panelShare(tab) {
     checkAchievements(true);
     const keepsakes = COPY.visitors.filter((v) => S.visitors[v.id] && S.visitors[v.id].keepsake);
     const ksHtml = keepsakes.length
-      ? keepsakes.map((v) => '<div class="stat-row"><span class="k">' + v.name + ' 留下的</span><span class="v" style="color:var(--warm)">' + v.keepsake + '</span></div>').join('')
+      ? keepsakes.map((v) => '<div class="stat-row"><span class="k">' + v.name + ' 留下的</span><span class="v" style="color:#9e533e">' + v.keepsake + '</span></div>').join('')
       : '<p class="tip" style="margin:0 0 10px">还没有收到访客纪念物。同一位访客来访 2 次就会留下一件小物。</p>';
 
     const got = S.achievements || [];
     const stamps = ACHIEVEMENTS.map((a) => {
       const on = got.indexOf(a.id) >= 0;
       return '<div class="stamp' + (on ? ' on' : '') + '">' +
-        '<div class="nm">' + (on ? '✦ ' : '· ') + a.name + '</div>' +
+        '<div class="nm">' + a.name + '</div>' +
         '<div class="ds">' + a.desc + '</div>' +
-        '<div class="rw">' + (on ? '已收藏 · 微光 +' + a.reward : '未解锁') + '</div></div>';
+        '<div class="rw">' + (on ? '已记下' : '—') + '</div></div>';
     }).join('');
 
     openSheet('窗边剪贴簿', '已点亮 ' + got.length + ' / ' + ACHIEVEMENTS.length + ' 枚成长印章，收齐 ' + keepsakes.length + ' / ' + COPY.visitors.length + ' 件访客纪念物。',
@@ -726,7 +725,7 @@ export function panelShare(tab) {
 
 export function panelPrivacy(onAccept) {
   openSheet('隐私与漂流瓶说明', '在推开这扇窗之前，有几句很短的话想告诉你：',
-    '<div style="font-size:13px;line-height:1.95;color:rgba(243,232,213,.76)">' +
+    '<div style="font-size:13px;line-height:1.95;color:#4a3e33">' +
     '1. 你的小树、盼头日记、轻待办和存档均<b>仅保存在你自己的设备本地</b>，无需账号登录。<br>' +
     '2. 只有当你主动在「树洞」使用<b>匿名漂流瓶</b>功能时，才会发送你写下的那句匿名短句（不含任何个人身份信息），如遇不适内容可随时一键举报屏蔽。<br>' +
     '3. 无广告追踪、不收集手机号或通讯录；主动点“保存/分享图片”时才会调用系统分享导出卡片。<br>' +
@@ -838,7 +837,7 @@ export function panelFocus() {
     '<div class="nm" style="font-size:12.5px">' + st.name + '</div><div class="lb">' + st.desc.slice(0, 6) + '</div></div>'
   ).join('');
   const rows = [
-    ['rain', '窗外雨声'], ['piano', '音乐音量'], ['fire', '壁炉柴火'], ['wave', '远处海浪'], ['night', '夏夜虫鸣']
+    ['rain', '窗外雨声'], ['piano', '音乐音量'], ['fire', '壁炉柴火'], ['wave', '远处海浪'], ['night', '窗外晚风']
   ].map(([k, lb]) =>
     '<div class="mixer-row"><label>' + lb + '</label>' +
     '<input type="range" min="0" max="100" value="' + Math.round((m[k] || 0) * 100) + '" data-mix="' + k + '">' +
@@ -934,7 +933,7 @@ export function panelMenu() {
     '<button class="mini-btn plain" id="mSave" style="text-align:left">存档 · 带走 / 读入</button>' +
     '<button class="mini-btn plain" id="mPrivacy" style="text-align:left">隐私政策与单机说明</button>' +
     '<button class="mini-btn plain" id="mSkip" style="text-align:left">假装过了一天（开发用）</button>' +
-    '<button class="mini-btn plain" id="mReset" style="text-align:left;color:#d99">重新种一棵（清空存档）</button></div>' +
+    '<button class="mini-btn plain" id="mReset" style="text-align:left;color:#a14232">重新种一棵（清空存档）</button></div>' +
     '<div class="hr"></div><p class="tip">希望小树 v2.6 · 手机正式版<br>' +
     '连续来了 ' + S.streak + ' 天，一共浇了 ' + S.totalWater + ' 次水。<br>断签不清零。树只是睡了一觉。<br>' +
     '现在是' + currentSpecies().name + ' · ' + COPY.seasons[seasonKey()].tag + ' · 第 ' + S.day + ' 天。</p>');
@@ -944,8 +943,8 @@ export function panelMenu() {
   $('#mPrivacy').addEventListener('click', () => panelPrivacy());
   $('#mLowPower').addEventListener('click', () => {
     S.lowPower = !S.lowPower; persist();
-    $('#mLowPower').textContent = '省电助眠模式（30fps）：' + (S.lowPower ? '开' : '关');
-    toast(S.lowPower ? '已开启省电助眠模式（30fps），睡前挂机更省电。' : '已恢复 60fps 流畅画面。', true);
+    $('#mLowPower').textContent = '省电模式（30fps）：' + (S.lowPower ? '开' : '关');
+    toast(S.lowPower ? '切到省电模式了。' : '恢复流畅画面了。', true);
   });
   $('#mSound').addEventListener('click', () => {
     S.sound = !S.sound; Sound.setEnabled(S.sound); if (S.sound) Sound.init();

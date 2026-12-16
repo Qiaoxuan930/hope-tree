@@ -3,6 +3,7 @@ import { detectFestival } from '../data/festivals.js';
 import { clamp, mulberry32, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { canvasState } from './layout.js';
+import { drawCoverImage, getArt } from './artLoader.js';
 
 let cityFar = [], cityNear = [], stars = [], cityLights = [];
 let drops = [], flakes = [], clouds = [], streaks = [];
@@ -62,6 +63,17 @@ function skyStops(weather) {
 
 export function drawWall(g) {
   const { W, H, L } = canvasState;
+  const wallImg = getArt('wall');
+  if (wallImg) {
+    drawCoverImage(g, wallImg, 0, 0, W, H);
+    // 轻微压暗四周，让中间窗台成为焦点
+    const vg = g.createRadialGradient(W * 0.5, H * 0.44, W * 0.25, W * 0.5, H * 0.44, H * 0.72);
+    vg.addColorStop(0, 'rgba(10,14,22,0)');
+    vg.addColorStop(1, 'rgba(5,7,11,.55)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, W, H);
+    return;
+  }
   const grd = g.createLinearGradient(0, 0, 0, H);
   grd.addColorStop(0, '#171d29');
   grd.addColorStop(0.42, '#121825');
@@ -111,9 +123,53 @@ export function drawWall(g) {
 export function drawSky(g) {
   const S = store.S;
   const { x, y, w, h } = canvasState.L.glass;
-  const st = skyStops(S.weather);
+  const view = (S && S.view) || 'city';
+  const art = getArt(view);
+
   g.save();
   g.beginPath(); g.rect(x, y, w, h); g.clip();
+
+  if (art) {
+    // 使用真正的手绘水彩绘本底图 + 轻微天气空气色调染色
+    drawCoverImage(g, art, x, y, w, h);
+    const tint = S.weather === 'snow'
+      ? 'rgba(195,212,235,.16)'
+      : S.weather === 'stars'
+        ? 'rgba(10,18,36,.22)'
+        : S.weather === 'rain'
+          ? 'rgba(22,34,52,.18)'
+          : 'rgba(16,24,42,.1)';
+    g.fillStyle = tint;
+    g.fillRect(x, y, w, h);
+
+    // 星空/晴夜补一点细腻星点
+    if (S.weather === 'stars' || S.weather === 'clear') {
+      const dens = S.weather === 'stars' ? 0.75 : 0.28;
+      stars.forEach((s, i) => {
+        if (i % 3 !== 0 && dens < 0.7) return;
+        g.globalAlpha = s.a * dens;
+        g.fillStyle = '#eaf0ff';
+        g.beginPath(); g.arc(s.x, s.y, s.r * 0.9, 0, TAU); g.fill();
+      });
+      g.globalAlpha = 1;
+    }
+
+    // 玻璃微反光与顶部窗框投影
+    const vg = g.createLinearGradient(x, y, x + w * 0.6, y + h);
+    vg.addColorStop(0, 'rgba(190,210,235,.09)');
+    vg.addColorStop(0.4, 'rgba(190,210,235,.015)');
+    vg.addColorStop(1, 'rgba(190,210,235,0)');
+    g.fillStyle = vg; g.fillRect(x, y, w, h);
+
+    const inner = g.createLinearGradient(x, y, x, y + h * 0.16);
+    inner.addColorStop(0, 'rgba(0,0,0,.38)');
+    inner.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = inner; g.fillRect(x, y, w, h * 0.16);
+    g.restore();
+    return;
+  }
+
+  const st = skyStops(S.weather);
 
   const sg = g.createLinearGradient(0, y, 0, y + h);
   sg.addColorStop(0, st[0]);
@@ -162,7 +218,6 @@ export function drawSky(g) {
     g.beginPath(); g.arc(mx + mr * 0.3, my + mr * 0.25, mr * 0.15, 0, TAU); g.fill();
   }
 
-  const view = (S && S.view) || 'city';
   const horizon = y + h * 0.845;
   if (view === 'city') {
     const glow = g.createRadialGradient(x + w * 0.5, horizon, 0, x + w * 0.5, horizon, w * 0.9);
@@ -360,6 +415,19 @@ export function drawLiveView(g) {
       }
     }
     g.restore();
+  }
+
+  // 当已加载真实手绘水彩背景图时，不再叠画错位的程序矩形/建筑，只保留柔和的空气动效
+  if (getArt(view)) {
+    if (view === 'train') {
+      const horizon = y + h * 0.845;
+      const lampX = x + w - ((time * 95) % (w * 2.4)) + 30;
+      const gr = g.createRadialGradient(lampX, horizon - 20, 1, lampX, horizon - 20, 34);
+      gr.addColorStop(0, 'rgba(255,214,148,.22)'); gr.addColorStop(1, 'rgba(255,214,148,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(lampX, horizon - 20, 34, 0, TAU); g.fill();
+    }
+    g.restore();
+    return;
   }
 
   if (view === 'city') {

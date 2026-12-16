@@ -139,7 +139,7 @@ export function checkAchievements(silent) {
       unlocked++;
       if (!silent) {
         hapticSuccess();
-        setTimeout(() => toast('✦ 剪贴簿新印章「' + a.name + '」· 微光 +' + a.reward, true), 650);
+        setTimeout(() => toast('剪贴簿多了一枚章：' + a.name, true), 650);
       }
     }
   });
@@ -263,7 +263,7 @@ export function catchGlowNote() {
     S.glimmers += 1;
     persist(); refreshHud(); syncMotes();
     if (S.catchCount === 1 || S.catchCount % 5 === 0) {
-      toast('接住了一颗微光音符（今日 ' + S.catchCount + '/15）· 微光 +1', true);
+      toast('接住了一点光（' + S.catchCount + '/15）', true);
     }
   } else {
     persist();
