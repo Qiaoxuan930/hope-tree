@@ -124,8 +124,50 @@ export const store = {
   time: 0,
   tlGrowth: null,
   pointer: { x: 0, y: 0, active: false },
-  dirty: { bg: true, sky: true, frame: true, tree: true }
+  dirty: { bg: true, sky: true, frame: true, tree: true },
+  anim: {
+    visGrowth: null,
+    growFrom: 0,
+    growTo: 0,
+    growT: 1,
+    growDur: 1.7,
+    delay: 0,
+    stageFlash: 0,
+    nudgeAng: 0,
+    nudgeVel: 0,
+    breathAmp: 0
+  }
 };
+
+export function triggerGrowAnim(toGrowth, opts) {
+  const o = opts || {};
+  const a = store.anim;
+  const cur = a.visGrowth != null ? a.visGrowth : (store.S ? store.S.growth : 0);
+  if (toGrowth <= cur) {
+    a.visGrowth = toGrowth;
+    a.growFrom = toGrowth;
+    a.growTo = toGrowth;
+    a.growT = 1;
+    a.delay = 0;
+    store.dirty.tree = true;
+    return;
+  }
+  a.growFrom = cur;
+  a.growTo = toGrowth;
+  a.growT = 0;
+  a.delay = o.delay != null ? o.delay : 0.22;
+  a.growDur = o.isStageUp ? 2.5 : 1.7;
+  a.breathAmp = o.isStageUp ? 0.052 : 0.03;
+  if (o.isStageUp) a.stageFlash = 1;
+  a.nudgeVel += (Math.random() < 0.5 ? 1 : -1) * (o.isStageUp ? 0.22 : 0.13);
+}
+
+export function nudgeTree(dir, strength) {
+  const a = store.anim;
+  const s = strength == null ? 0.14 : strength;
+  a.nudgeVel += (dir || 1) * s;
+  if (Math.abs(a.nudgeVel) > 0.34) a.nudgeVel = Math.sign(a.nudgeVel) * 0.34;
+}
 
 export function persist() {
   try {
@@ -167,5 +209,7 @@ export function currentSpecies() {
 }
 
 export function activeGrowth() {
-  return store.tlGrowth != null ? store.tlGrowth : store.S.growth;
+  if (store.tlGrowth != null) return store.tlGrowth;
+  if (store.anim && store.anim.visGrowth != null) return store.anim.visGrowth;
+  return store.S.growth;
 }

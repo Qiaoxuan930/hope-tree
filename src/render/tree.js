@@ -209,17 +209,20 @@ export function drawTreeShape(g, opt) {
     };
 
     let drawn = null;
-    if (t < 0.24) {
-      // 种子 / 初生嫩芽
-      g.globalAlpha = alpha;
-      drawPaintedSprout(g, Math.max(20, baseH * 0.62), pal, isInk);
-      if (t > 0.17) {
-        const blend = clamp((t - 0.17) / 0.07, 0, 1);
-        drawn = drawSpriteFit(spYoung, baseH * 0.85, 0.508, blend * 0.65);
+    if (t < 0.28) {
+      // 种子 / 初生嫩芽平滑过渡到幼树
+      const sproutA = t < 0.14 ? 1 : 1 - clamp((t - 0.14) / 0.14, 0, 1);
+      if (sproutA > 0.02) {
+        g.globalAlpha = alpha * sproutA;
+        drawPaintedSprout(g, Math.max(20, baseH * 0.64), pal, isInk);
+      }
+      if (t > 0.12) {
+        const blend = clamp((t - 0.12) / 0.16, 0, 1);
+        drawn = drawSpriteFit(spYoung, baseH * (0.78 + 0.16 * blend), 0.508, blend);
       }
     } else if (t < 0.62) {
       // 小苗 / 小树
-      const youngH = baseH * (0.94 + 0.12 * clamp((t - 0.24) / 0.38, 0, 1));
+      const youngH = baseH * (0.94 + 0.12 * clamp((t - 0.28) / 0.34, 0, 1));
       drawn = drawSpriteFit(spYoung, youngH, 0.508, 1);
     } else if (t < 0.78) {
       // 小树向开花成树柔和过渡
@@ -497,49 +500,97 @@ export function renderTreeLayer() {
 }
 
 const petals = [];
+function currentPetalKind() {
+  const S = store.S;
+  const sp = (S && S.species) || 'hope';
+  const sea = seasonKey();
+  if (sp === 'sakura') return 'sakura';
+  if (sp === 'ginkgo') return 'ginkgo';
+  if (sp === 'pine') return 'pine';
+  if (sp === 'hope' && sea === 'autumn') return 'autumn';
+  if (sp === 'hope' && stageIndex() >= 4 && Math.random() < 0.42) return 'blossom';
+  return 'leaf';
+}
+
+export function spawnRustleLeaves(count, cx, cy) {
+  const S = store.S, L = canvasState.L;
+  if (!S || !L || !L.treeBase) return;
+  const k = treeScale();
+  const ox = cx != null ? cx : L.treeBase.x;
+  const oy = cy != null ? cy : (L.treeBase.y - k * 0.58);
+  const spread = cx != null ? 28 : k * 0.42;
+  for (let i = 0; i < count; i++) {
+    if (petals.length >= 24) petals.shift();
+    petals.push({
+      x: ox + (Math.random() - 0.5) * spread * 2,
+      y: oy + (Math.random() - 0.5) * spread * 1.1,
+      vx: -14 + Math.random() * 28,
+      vy: 14 + Math.random() * 18,
+      rot: Math.random() * TAU,
+      vr: (Math.random() - 0.5) * 2.8,
+      r: 3.1 + Math.random() * 2.3,
+      p: Math.random() * TAU,
+      kind: currentPetalKind()
+    });
+  }
+}
+
 export function drawFallingPetals(g, dt) {
   const S = store.S;
-  if (!S || activeGrowth() < 40) return;
+  if (!S) return;
   const sp = S.species || 'hope';
   const sea = seasonKey();
-  const kind = sp === 'sakura' ? 'sakura' : sp === 'ginkgo' ? 'ginkgo' : (sp === 'hope' && sea === 'autumn') ? 'autumn' : null;
-  if (!kind) { petals.length = 0; return; }
+  const autoKind = sp === 'sakura' ? 'sakura' : sp === 'ginkgo' ? 'ginkgo' : (sp === 'hope' && sea === 'autumn') ? 'autumn' : null;
   const L = canvasState.L;
-  if (petals.length < 7 && Math.random() < 0.035) {
+  if (autoKind && activeGrowth() >= 40 && petals.length < 7 && Math.random() < 0.032) {
     const k = treeScale();
     petals.push({
-      x: L.treeBase.x + (Math.random() - 0.5) * k * 0.9,
+      x: L.treeBase.x + (Math.random() - 0.5) * k * 0.85,
       y: L.treeBase.y - k * (0.45 + Math.random() * 0.45),
       vx: -8 + Math.random() * 16, vy: 12 + Math.random() * 14,
       rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 2.2,
-      r: 3.2 + Math.random() * 2.4, p: Math.random() * TAU
+      r: 3.2 + Math.random() * 2.4, p: Math.random() * TAU,
+      kind: autoKind
     });
   }
+  if (!petals.length) return;
   g.save();
   for (let i = petals.length - 1; i >= 0; i--) {
     const pt = petals[i];
     pt.p += dt * 1.9;
     pt.x += (pt.vx + Math.sin(pt.p) * 14) * dt;
     pt.y += pt.vy * dt;
+    pt.vx *= Math.pow(0.82, dt);
     pt.rot += pt.vr * dt;
     if (pt.y > L.sillY + L.sillH * 2.4) { petals.splice(i, 1); continue; }
     const fade = clamp((L.sillY + L.sillH * 2.4 - pt.y) / 60, 0, 1);
+    const kind = pt.kind || autoKind || 'leaf';
     g.save();
     g.translate(pt.x, pt.y);
     g.rotate(pt.rot);
-    g.globalAlpha = 0.72 * fade;
-    if (kind === 'sakura') {
-      g.fillStyle = '#f8d2df';
+    g.globalAlpha = 0.78 * fade;
+    if (kind === 'sakura' || kind === 'blossom') {
+      g.fillStyle = kind === 'sakura' ? '#f3c6d4' : '#f4dde0';
       g.beginPath(); g.ellipse(0, 0, pt.r, pt.r * 0.55, 0, 0, TAU); g.fill();
     } else if (kind === 'ginkgo') {
-      g.fillStyle = '#e5c156';
+      g.fillStyle = '#dbb654';
       g.beginPath();
       g.moveTo(0, pt.r); g.quadraticCurveTo(-pt.r, -pt.r * 0.3, -pt.r * 0.6, -pt.r);
       g.quadraticCurveTo(0, -pt.r * 0.55, pt.r * 0.6, -pt.r);
       g.quadraticCurveTo(pt.r, -pt.r * 0.3, 0, pt.r); g.closePath(); g.fill();
-    } else {
-      g.fillStyle = '#c99342';
+    } else if (kind === 'autumn') {
+      g.fillStyle = '#c48d42';
       g.beginPath(); g.ellipse(0, 0, pt.r * 1.1, pt.r * 0.52, 0, 0, TAU); g.fill();
+    } else if (kind === 'pine') {
+      g.strokeStyle = '#5c7c70'; g.lineWidth = 1.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-pt.r, 0); g.lineTo(pt.r, 0); g.stroke();
+    } else {
+      g.fillStyle = '#7e9968';
+      g.beginPath();
+      g.moveTo(-pt.r, 0);
+      g.quadraticCurveTo(0, -pt.r * 0.72, pt.r, 0);
+      g.quadraticCurveTo(0, pt.r * 0.72, -pt.r, 0);
+      g.closePath(); g.fill();
     }
     g.restore();
   }

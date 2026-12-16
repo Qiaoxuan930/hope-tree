@@ -2,10 +2,10 @@ import { CONFIG, STAGE_UP_TEXT } from '../data/config.js';
 import { COPY } from '../data/copy.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { dateKey, dayDiff, hashStr, pick } from './utils.js';
-import { bumpStat, newSave, persist, seasonKey, store } from './state.js';
+import { bumpStat, newSave, persist, seasonKey, store, triggerGrowAnim } from './state.js';
 import { Sound } from '../audio/sound.js';
 import { canvasState } from '../render/layout.js';
-import { stageIndex, treeScale } from '../render/tree.js';
+import { spawnRustleLeaves, stageIndex, treeScale } from '../render/tree.js';
 import { makeWeatherParticles } from '../render/environment.js';
 import { burst, startWaterFx, syncMotes } from '../render/effects.js';
 import { refreshHud, showCoach, toast, updateButtons } from '../ui/hud.js';
@@ -197,13 +197,14 @@ export function doWater(silent) {
     Sound.chime();
     return;
   }
-  const before = stageIndex();
+  const before = stageIndex(S.growth);
   S.growth = Math.min(CONFIG.maxGrowth, S.growth + CONFIG.gain.water);
+  const after = stageIndex(S.growth);
   S.glimmers += CONFIG.glimmer.water;
   S.totalWater++;
   S.wateredOn = today;
   bumpStat('waters');
-  store.dirty.tree = true;
+  triggerGrowAnim(S.growth, { delay: 0.42, isStageUp: after > before });
   persist();
   refreshHud();
   updateButtons();
@@ -214,17 +215,20 @@ export function doWater(silent) {
   setTimeout(() => showCoach(true), 1600);
   checkAchievements();
 
-  const after = stageIndex();
   const L = canvasState.L;
+  setTimeout(() => {
+    spawnRustleLeaves(after > before ? 11 : 4);
+    burst(after > before ? 16 : 6, L.treeBase.x, L.treeBase.y - treeScale() * 0.55, after > before ? 1.05 : 0.6);
+  }, 620);
+
   if (after > before) {
     setTimeout(() => {
       toast(STAGE_UP_TEXT[CONFIG.stages[after].name] || '它长大了一点。', true);
-      burst(16, L.pot.cx, L.pot.topY - treeScale() * 0.5, 1.1);
       hapticSuccess();
       Sound.chime();
-    }, 900);
+    }, 950);
   } else {
-    setTimeout(() => toast('微光 +' + CONFIG.glimmer.water, true), 500);
+    setTimeout(() => toast('微光 +' + CONFIG.glimmer.water, true), 520);
   }
 }
 
@@ -232,17 +236,20 @@ export function submitWish(text, onReply) {
   const S = store.S;
   const today = dateKey(new Date());
   if (S.wishedOn === today) { toast('今天已经写过了。明天再来写一句。'); return; }
+  const before = stageIndex(S.growth);
   S.wishes.unshift({ d: today, t: text.slice(0, CONFIG.maxWishLength) });
   S.growth = Math.min(CONFIG.maxGrowth, S.growth + CONFIG.gain.wish);
+  const after = stageIndex(S.growth);
   S.glimmers += CONFIG.glimmer.wish;
   S.wishedOn = today;
   bumpStat('wishes');
-  store.dirty.tree = true;
+  triggerGrowAnim(S.growth, { delay: 0.25, isStageUp: after > before });
   persist();
   refreshHud();
   updateButtons();
   const L = canvasState.L;
-  burst(10, L.pot.cx, L.pot.topY - treeScale() * 0.35, 0.8);
+  burst(10, L.treeBase.x, L.treeBase.y - treeScale() * 0.45, 0.8);
+  spawnRustleLeaves(after > before ? 10 : 3);
   Sound.chime();
   if (onReply) onReply(text);
   checkAchievements();

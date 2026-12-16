@@ -196,6 +196,70 @@ function swayAngle() {
   return Math.sin(t * 0.52) * 0.0055 + Math.sin(t * 0.21 + 1.3) * 0.0042;
 }
 
+function stepTreeAnim(dt) {
+  const S = store.S, a = store.anim;
+  if (!S || !a) return { sway: 0, sx: 1, sy: 1, flash: 0 };
+  if (a.visGrowth == null) {
+    a.visGrowth = S.growth;
+    a.growFrom = S.growth;
+    a.growTo = S.growth;
+    a.growT = 1;
+  }
+  // 任意渠道（浇水/盼头/小信/回响/专注）令成长值上升时，自动平滑过渡
+  if (store.tlGrowth == null && S.growth !== a.growTo) {
+    if (S.growth > a.growTo) {
+      a.growFrom = a.visGrowth;
+      a.growTo = S.growth;
+      a.growT = 0;
+      if (a.delay <= 0) a.delay = 0.14;
+      a.growDur = Math.max(a.growDur, 1.5);
+      a.breathAmp = Math.max(a.breathAmp, 0.026);
+    } else {
+      a.visGrowth = S.growth;
+      a.growFrom = S.growth;
+      a.growTo = S.growth;
+      a.growT = 1;
+      a.delay = 0;
+      store.dirty.tree = true;
+    }
+  }
+
+  let stretch = 0;
+  if (a.growT < 1) {
+    if (a.delay > 0) {
+      a.delay = Math.max(0, a.delay - dt);
+    } else {
+      a.growT = Math.min(1, a.growT + dt / Math.max(0.4, a.growDur));
+      const p = a.growT;
+      const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      a.visGrowth = a.growFrom + (a.growTo - a.growFrom) * ease;
+      stretch = Math.sin(p * Math.PI) * a.breathAmp;
+      store.dirty.tree = true;
+      if (a.growT >= 1) {
+        a.visGrowth = a.growTo;
+        a.breathAmp = 0;
+      }
+    }
+  }
+
+  // 阻尼弹簧摇曳（触碰树冠 / 浇水喝水时自然回摆）
+  const acc = -24 * a.nudgeAng - 4.8 * a.nudgeVel;
+  a.nudgeVel += acc * dt;
+  a.nudgeAng += a.nudgeVel * dt;
+  if (Math.abs(a.nudgeAng) < 0.0002 && Math.abs(a.nudgeVel) < 0.0002) {
+    a.nudgeAng = 0; a.nudgeVel = 0;
+  }
+
+  if (a.stageFlash > 0) a.stageFlash = Math.max(0, a.stageFlash - dt * 0.44);
+
+  return {
+    sway: swayAngle() + a.nudgeAng,
+    sx: 1 - stretch * 0.32,
+    sy: 1 + stretch,
+    flash: a.stageFlash
+  };
+}
+
 export function drawScene(dt) {
   const { ctx, W, H, DPR, L, layers } = canvasState;
   const S = store.S;
@@ -235,11 +299,30 @@ export function drawScene(dt) {
   drawCandle(ctx);
   drawProps(ctx);
 
+  const anim = stepTreeAnim(dt);
   if (store.dirty.tree) renderTreeLayer();
-  const sway = swayAngle();
+  const sway = anim.sway;
+
+  // 跨阶段升级柔光呼吸光晕（位于树冠后方，柔和不刺眼）
+  if (anim.flash > 0.01) {
+    const glowA = Math.sin(anim.flash * Math.PI) * 0.34;
+    const cy = L.treeBase.y - treeScale() * 0.56;
+    const rad = Math.max(80, treeScale() * 0.72);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(L.treeBase.x, cy, 4, L.treeBase.x, cy, rad);
+    rg.addColorStop(0, 'rgba(255,232,182,' + glowA + ')');
+    rg.addColorStop(0.5, 'rgba(246,204,132,' + (glowA * 0.42) + ')');
+    rg.addColorStop(1, 'rgba(246,204,132,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(L.treeBase.x, cy, rad, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
   ctx.save();
   ctx.translate(L.treeBase.x, L.treeBase.y);
   ctx.rotate(sway);
+  if (anim.sx !== 1 || anim.sy !== 1) ctx.scale(anim.sx, anim.sy);
   ctx.translate(-L.treeBase.x, -L.treeBase.y);
   ctx.drawImage(layers.tree.c, 0, 0, W, H);
   ctx.restore();

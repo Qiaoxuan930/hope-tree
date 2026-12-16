@@ -3,7 +3,7 @@ import { CONFIG } from './data/config.js';
 import { COPY } from './data/copy.js';
 import { detectFestival } from './data/festivals.js';
 import { $, clamp, dateKey, esc } from './core/utils.js';
-import { exportText, loadSave, persist, seasonKey, store } from './core/state.js';
+import { exportText, loadSave, nudgeTree, persist, seasonKey, store } from './core/state.js';
 import { initAI } from './core/ai.js';
 import {
   catchGlowNote, checkCapsules, doWater, giveLetter, pendingEcho,
@@ -12,7 +12,7 @@ import {
 import { Sound } from './audio/sound.js';
 import { canvasState, clearLayers, computeLayout, initCanvas } from './render/layout.js';
 import { initArtAssets } from './render/artLoader.js';
-import { getTree, treeScale } from './render/tree.js';
+import { getTree, spawnRustleLeaves, treeScale } from './render/tree.js';
 import { buildCity, fogStrokes, makeWeatherParticles } from './render/environment.js';
 import { catHitPos, eventLetterPos, ornamentAnchors, propPositions, visitorPos, wishFruitCoords } from './render/entities.js';
 import { burst, drawScene, hitGlowNote, motes, spawnMote, syncMotes } from './render/effects.js';
@@ -108,7 +108,7 @@ function tapScene(px, py) {
   for (let i = 0; i < fruits.length; i++) {
     if (Math.hypot(px - fruits[i].x, py - fruits[i].y) < 18) {
       Sound.chime(); burst(8, fruits[i].x, fruits[i].y, 0.6);
-      toast('✦ ' + fruits[i].w.d.slice(5).replace('-', '.') + ' 实现的盼头：「' + fruits[i].w.t + '」', true);
+      toast(fruits[i].w.d.slice(5).replace('-', '.') + ' 实现的盼头：「' + fruits[i].w.t + '」', true);
       return;
     }
   }
@@ -149,6 +149,18 @@ function tapScene(px, py) {
     toast('雨停了，天边有一道很淡的彩虹。', true);
     return;
   }
+  // 轻点树冠：微晃沙沙摇曳并抖落 2–3 片小叶/花瓣
+  const k = treeScale();
+  const canopyX = L.treeBase.x;
+  const canopyY = L.treeBase.y - Math.max(36, k * 0.56);
+  const canopyR = Math.max(42, k * 0.46);
+  if (Math.hypot(px - canopyX, py - canopyY) < canopyR) {
+    nudgeTree(px >= canopyX ? -1 : 1, 0.16);
+    spawnRustleLeaves(3, px, py);
+    burst(4, px, py, 0.42);
+    Sound.chime();
+    return;
+  }
   if (py < L.sillY) {
     burst(4, px, py, 0.4); Sound.chime();
   } else if (px > L.pot.cx - L.pot.w / 2 && px < L.pot.cx + L.pot.w / 2 && py > L.pot.topY && py < L.pot.baseY) {
@@ -184,7 +196,7 @@ function bindEvents() {
     });
   });
 
-  let dragStroke = null, downPt = null, moved = false;
+  let dragStroke = null, downPt = null, moved = false, lastBrushAt = 0;
   cv.addEventListener('pointerdown', (e) => {
     const r = cv.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
@@ -197,7 +209,19 @@ function bindEvents() {
   cv.addEventListener('pointermove', (e) => {
     const r = cv.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
+    const prevX = store.pointer.x;
     store.pointer.x = px; store.pointer.y = py; store.pointer.active = true;
+    // 轻拂树冠时让枝叶随指尖微晃并飘落一两片叶子
+    const L = canvasState.L;
+    if (dragStroke && store.time - lastBrushAt > 0.42 && L.treeBase) {
+      const k = treeScale();
+      const cy = L.treeBase.y - Math.max(36, k * 0.56);
+      if (Math.hypot(px - L.treeBase.x, py - cy) < Math.max(44, k * 0.46)) {
+        lastBrushAt = store.time;
+        nudgeTree(px >= prevX ? 1 : -1, 0.11);
+        spawnRustleLeaves(2, px, py);
+      }
+    }
     if (!dragStroke) return;
     if (Math.hypot(px - downPt.x, py - downPt.y) > 8) {
       if (!moved) { fogStrokes.push(dragStroke); moved = true; }
@@ -257,6 +281,9 @@ function loop(ts) {
 
 function boot() {
   store.S = loadSave();
+  store.anim.visGrowth = store.S.growth;
+  store.anim.growFrom = store.S.growth;
+  store.anim.growTo = store.S.growth;
   Sound.enabled = store.S.sound !== false;
   initCanvas();
   initArtAssets();
@@ -297,6 +324,10 @@ function boot() {
     get state() { return store.S; },
     set(patch) {
       Object.assign(store.S, patch || {});
+      store.anim.visGrowth = store.S.growth;
+      store.anim.growFrom = store.S.growth;
+      store.anim.growTo = store.S.growth;
+      store.anim.growT = 1;
       store.dirty.tree = true; store.dirty.sky = true; store.dirty.frame = true;
       persist(); refreshHud(); updateButtons(); syncMotes();
     },
@@ -349,7 +380,7 @@ function boot() {
   }
   const fest = detectFestival(store.S.festival);
   if (fest && store.S.seenIntro) {
-    setTimeout(() => toast('✦ ' + fest.name + ' · ' + fest.line, true), 4200);
+    setTimeout(() => toast(fest.name + ' · ' + fest.line, true), 4200);
   }
   setTimeout(() => showCoach(false), 1400);
 }
