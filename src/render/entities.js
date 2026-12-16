@@ -2,6 +2,7 @@ import { hashStr, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { canvasState } from './layout.js';
 import { allowedDepth, getTree, growthT, treeScale } from './tree.js';
+import { getArt, getNightBlendedSprite } from './artLoader.js';
 
 export function drawPot(g) {
   const p = canvasState.L.pot;
@@ -11,14 +12,30 @@ export function drawPot(g) {
   const bleft = p.cx - botW / 2, bright = p.cx + botW / 2;
 
   g.save();
-  g.globalAlpha = 0.5;
+  g.globalAlpha = 0.48;
   g.fillStyle = '#05070a';
   g.beginPath();
-  g.ellipse(p.cx, p.baseY + 2, bw * 0.52, bh * 0.1, 0, 0, TAU);
+  g.ellipse(p.cx, p.baseY + 1, bw * 0.44, bh * 0.07, 0, 0, TAU);
   g.fill();
   g.restore();
 
   const potKind = (store.S && store.S.pot) || 'clay';
+  const potSprite = potKind === 'celadon'
+    ? getNightBlendedSprite('potCeladon', 0.85)
+    : potKind === 'clay'
+      ? getNightBlendedSprite('potClay', 0.86)
+      : null;
+
+  if (potSprite) {
+    const L = canvasState.L;
+    const drawW = L.potDrawW || bw * 1.02;
+    const drawH = drawW * (potSprite.height / potSprite.width);
+    const drawX = p.cx - drawW * 0.501;
+    const drawY = L.potDrawY != null ? L.potDrawY : (p.baseY - drawH + bh * 0.03);
+    g.drawImage(potSprite, drawX, drawY, drawW, drawH);
+    return;
+  }
+
   const pg = g.createLinearGradient(left, 0, right, 0);
   if (potKind === 'celadon') {
     pg.addColorStop(0, '#4f6d6c'); pg.addColorStop(0.3, '#7fa39f');
@@ -145,6 +162,23 @@ export function drawFrame(g) {
 
 export function drawSoilMound(g) {
   const p = canvasState.L.pot;
+  const potKind = (store.S && store.S.pot) || 'clay';
+  const hasSprite = (potKind === 'clay' && getArt('potClay')) || (potKind === 'celadon' && getArt('potCeladon'));
+  if (hasSprite) {
+    // 仅在树干扎根点叠一抹柔和泥土暗影，让树干自然长在手绘花盆泥土里
+    const tb = canvasState.L.treeBase;
+    g.save();
+    const sh = g.createRadialGradient(tb.x, tb.y + 1, 1, tb.x, tb.y + 1, p.w * 0.22);
+    sh.addColorStop(0, 'rgba(22,16,11,.88)');
+    sh.addColorStop(0.55, 'rgba(28,20,14,.48)');
+    sh.addColorStop(1, 'rgba(28,20,14,0)');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.ellipse(tb.x, tb.y + 1, p.w * 0.22, p.h * 0.055, 0, 0, TAU);
+    g.fill();
+    g.restore();
+    return;
+  }
   const soil = g.createRadialGradient(p.cx, p.topY + p.h * 0.02, 1, p.cx, p.topY + p.h * 0.04, p.w * 0.5);
   soil.addColorStop(0, '#332718'); soil.addColorStop(0.75, '#261d14'); soil.addColorStop(1, 'rgba(58,44,31,.9)');
   g.fillStyle = soil;
@@ -294,6 +328,28 @@ export function drawCat(g) {
   // 窗台柔和落地阴影
   g.fillStyle = 'rgba(0,0,0,.44)';
   g.beginPath(); g.ellipse(0, 0, s * 0.52, s * 0.11, 0, 0, TAU); g.fill();
+
+  const catSprite = getNightBlendedSprite('cat', 0.86);
+  if (catSprite) {
+    const tilt = awake ? Math.sin(time * 2.2) * 0.024 : Math.sin(time * 0.9) * 0.008;
+    const drawH = s * 1.32;
+    const drawW = drawH * (catSprite.width / catSprite.height);
+    g.save();
+    g.scale(1, breathe);
+    g.rotate(tilt);
+    g.drawImage(catSprite, -drawW * 0.52, -drawH + s * 0.06, drawW, drawH);
+    g.restore();
+
+    if (pet && pet.pendingGift) {
+      const gy = -drawH - 6 + Math.sin(time * 3) * 3;
+      const gr = g.createRadialGradient(0, gy, 1, 0, gy, 13);
+      gr.addColorStop(0, 'rgba(255,232,170,.92)'); gr.addColorStop(1, 'rgba(255,214,140,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, gy, 13, 0, TAU); g.fill();
+      g.fillStyle = '#fff5dc'; g.beginPath(); g.arc(0, gy, 3.2, 0, TAU); g.fill();
+    }
+    g.restore();
+    return;
+  }
 
   // 1. 蓬松卷尾（降饱和夜色融合，消除贴纸感）
   const tailWag = Math.sin(time * (awake ? 2.6 : 1.1)) * s * 0.06;
@@ -576,7 +632,26 @@ export function drawVisitor(g) {
 
 export function ornamentAnchors() {
   const tr = getTree();
-  const lim = allowedDepth(growthT());
+  const t = growthT();
+  // 手绘水彩树模式：按真实树冠轮廓给 4 个舒展的外枝挂载点（顶星 + 左中枝 + 右上枝 + 右下枝）
+  if (getArt('treeYoung') && getArt('treeMature')) {
+    const ext = tr.extent;
+    if (t >= 0.65) {
+      return [
+        { x: 0.01,  y: -ext * 0.96, d: 6 },
+        { x: -0.34, y: -ext * 0.68, d: 5 },
+        { x: 0.34,  y: -ext * 0.72, d: 5 },
+        { x: 0.22,  y: -ext * 0.46, d: 4 }
+      ];
+    }
+    return [
+      { x: 0.02,  y: -ext * 0.90, d: 4 },
+      { x: -0.22, y: -ext * 0.66, d: 3 },
+      { x: 0.24,  y: -ext * 0.68, d: 3 },
+      { x: -0.14, y: -ext * 0.46, d: 3 }
+    ];
+  }
+  const lim = allowedDepth(t);
   let list = tr.tips.filter((t) => t.d <= lim);
   if (list.length < 4) {
     const segEnds = tr.segs.filter((s) => s.d === lim || s.d === lim - 1).map((s) => ({ x: s.x2, y: s.y2, d: s.d }));

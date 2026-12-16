@@ -42,10 +42,14 @@ export function computeLayout() {
     sillH: Math.max(18, h * 0.031)
   };
   L.pot = { w: winW * 0.36, h: winH * 0.19, cx: w / 2 + winW * 0.015 };
-  L.pot.baseY = L.sillY + L.sillH * 0.52;
+  L.pot.baseY = L.sillY + L.sillH * 0.48;
   L.pot.topY = L.pot.baseY - L.pot.h;
-  L.treeBase = { x: L.pot.cx, y: L.pot.topY + L.pot.h * 0.1 };
-  L.treeMaxH = Math.max(60, (L.pot.topY - L.win.y) * 0.98);
+  // 浅口日式盆景盆比例（高宽比 0.539），精准对齐树根落点到浅盆泥土中心
+  L.potDrawW = L.pot.w * 1.02;
+  L.potDrawH = L.potDrawW * 0.539;
+  L.potDrawY = L.pot.baseY - L.potDrawH + L.pot.h * 0.03;
+  L.treeBase = { x: L.pot.cx, y: L.potDrawY + L.potDrawH * 0.235 };
+  L.treeMaxH = Math.max(60, (L.treeBase.y - L.win.y) * 0.88);
   L.candle = { x: L.win.x + L.win.w * 0.095, y: L.sillY + L.sillH * 0.25 };
   L.cat = { x: L.win.x + L.win.w * 0.245, y: L.sillY + L.sillH * 0.34, s: L.pot.w * 0.42 };
   canvasState.L = L;

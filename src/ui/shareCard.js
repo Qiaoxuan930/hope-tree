@@ -2,6 +2,7 @@ import { COPY } from '../data/copy.js';
 import { mulberry32, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { drawTreeShape, growthT, inkPal } from '../render/tree.js';
+import { getArt } from '../render/artLoader.js';
 
 function wrapText(g, text, cx, y, maxW, lh) {
   const chars = String(text).split('');
@@ -51,16 +52,23 @@ export function drawShareCard(canvas) {
   g.fillText('第 ' + S.day + ' 天 · ' + wtxt, w / 2, 178);
 
   const k = 460, baseY = h * 0.655;
-  drawTreeShape(g, { ox: w / 2, oy: baseY, k, t: growthT(), alpha: 1, pal: inkPal(), sway: 0 });
+  const potSprite = getArt(S.pot === 'celadon' ? 'potCeladon' : 'potClay');
+  if (potSprite) {
+    const pw = 216, ph = pw * (potSprite.height / potSprite.width);
+    g.drawImage(potSprite, w / 2 - pw * 0.5, baseY - ph * 0.24, pw, ph);
+  }
+  drawTreeShape(g, { ox: w / 2, oy: baseY, k, t: growthT(), alpha: 1, pal: inkPal(), sway: 0, isInk: true });
 
-  const pw = 156, ph = 66;
-  g.fillStyle = '#b98f6d';
-  g.beginPath();
-  g.moveTo(w / 2 - pw / 2, baseY); g.lineTo(w / 2 + pw / 2, baseY);
-  g.lineTo(w / 2 + pw * 0.36, baseY + ph); g.lineTo(w / 2 - pw * 0.36, baseY + ph);
-  g.closePath(); g.fill();
-  g.fillStyle = '#a57d5e'; g.beginPath(); g.ellipse(w / 2, baseY, pw / 2, 9, 0, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(90,68,48,.85)'; g.beginPath(); g.ellipse(w / 2, baseY + 1, pw * 0.42, 6, 0, 0, TAU); g.fill();
+  if (!potSprite) {
+    const pw = 156, ph = 66;
+    g.fillStyle = '#b98f6d';
+    g.beginPath();
+    g.moveTo(w / 2 - pw / 2, baseY); g.lineTo(w / 2 + pw / 2, baseY);
+    g.lineTo(w / 2 + pw * 0.36, baseY + ph); g.lineTo(w / 2 - pw * 0.36, baseY + ph);
+    g.closePath(); g.fill();
+    g.fillStyle = '#a57d5e'; g.beginPath(); g.ellipse(w / 2, baseY, pw / 2, 9, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(90,68,48,.85)'; g.beginPath(); g.ellipse(w / 2, baseY + 1, pw * 0.42, 6, 0, 0, TAU); g.fill();
+  }
 
   const wish = S.wishes.length ? S.wishes[0].t : '';
   g.fillStyle = 'rgba(74,60,43,.45)';

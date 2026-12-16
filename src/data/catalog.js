@@ -14,9 +14,9 @@ export const CATALOG = {
     { id: 'train',      name: '夜间列车', desc: '窗外的树影和路灯慢慢往后退', price: 130 }
   ],
   pots: [
-    { id: 'clay',    name: '粗陶盆',   desc: '摸起来有点糙，但透气', price: 0 },
-    { id: 'celadon', name: '青瓷盆',   desc: '淡青色，接住一点月光', price: 60 },
-    { id: 'glass',   name: '玻璃花房', desc: '能看见土里细小的根',   price: 100 }
+    { id: 'clay',    name: '粗陶浅盆', desc: '浅口粗陶盆景盆，摸起来糙糙的，很透气', price: 0 },
+    { id: 'celadon', name: '青瓷浅盆', desc: '淡青浅口盆景盆，夜里接住一点月光',     price: 60 },
+    { id: 'glass',   name: '玻璃花房', desc: '能看见土里细小的根',                   price: 100 }
   ],
   props: [
     { id: 'tea',   name: '一杯热茶',   desc: '放在窗台右边，一直冒很轻的烟', price: 45 },

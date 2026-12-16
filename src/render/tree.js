@@ -3,6 +3,7 @@ import { COPY } from '../data/copy.js';
 import { clamp, mulberry32, TAU } from '../core/utils.js';
 import { store, activeGrowth, currentSpecies, seasonKey } from '../core/state.js';
 import { canvasState, makeLayer } from './layout.js';
+import { getGradedTreeSprite } from './artLoader.js';
 
 export const PALETTE = {
   branchDark: 'rgba(34,25,19,0.55)',
@@ -129,10 +130,146 @@ export function inkPal() {
   return p;
 }
 
+function drawPaintedSprout(g, h, pal, isInk) {
+  const s = Math.max(18, h);
+  g.save();
+  g.lineCap = 'round';
+  // 细嫩微弯茎秆
+  g.strokeStyle = isInk ? '#5c6b45' : '#6a7a52';
+  g.lineWidth = Math.max(1.8, s * 0.055);
+  g.beginPath();
+  g.moveTo(0, 3);
+  g.quadraticCurveTo(-s * 0.08, -s * 0.48, s * 0.03, -s * 0.88);
+  g.stroke();
+
+  // 两片带叶脉尖端的水彩子叶
+  const drawLeaf = (lx, ly, rx, ry, ang, c1, c2) => {
+    g.save();
+    g.translate(lx, ly);
+    g.rotate(ang);
+    const lg = g.createLinearGradient(-rx, 0, rx, 0);
+    lg.addColorStop(0, c1);
+    lg.addColorStop(1, c2);
+    g.fillStyle = lg;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(rx * 0.45, -ry, rx, 0);
+    g.quadraticCurveTo(rx * 0.45, ry, 0, 0);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(220,235,195,.25)';
+    g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(rx * 0.1, 0); g.lineTo(rx * 0.78, 0); g.stroke();
+    g.restore();
+  };
+  const cMain = pal.leaf[0] || '#789460';
+  const cSoft = pal.leaf[1] || '#92ad77';
+  drawLeaf(s * 0.01, -s * 0.78, s * 0.44, s * 0.21, -2.55, cMain, cSoft);
+  drawLeaf(s * 0.02, -s * 0.82, s * 0.48, s * 0.22, -0.45, cMain, cSoft);
+  if (s > 36) {
+    drawLeaf(-s * 0.02, -s * 0.52, s * 0.34, s * 0.16, -2.75, cMain, cSoft);
+  }
+  g.restore();
+}
+
 export function drawTreeShape(g, opt) {
   const tree = opt.tree || getTree();
   const stage = opt.stage == null ? stageIndex() : opt.stage;
   const { ox, oy, k, t, alpha, pal, sway } = opt;
+  const spId = opt.speciesId || (store.S && store.S.species) || 'hope';
+  const sea = seasonKey();
+  const isInk = !!opt.isInk;
+
+  // 优先使用真实手绘水彩树素材（嫩芽→小树→繁茂成树平滑过渡）
+  const spYoung = getGradedTreeSprite('treeYoung', spId, sea, isInk);
+  const spMature = getGradedTreeSprite('treeMature', spId, sea, isInk);
+  if (spYoung && spMature) {
+    g.save();
+    g.translate(ox, oy);
+    if (sway) g.rotate(sway);
+
+    const baseH = Math.max(24, k * tree.extent);
+    const maxW = canvasState.L && canvasState.L.glass && !isInk
+      ? canvasState.L.glass.w * 0.94
+      : baseH * 1.12;
+
+    const drawSpriteFit = (sprite, targetH, anchorX, a) => {
+      if (a <= 0.01) return;
+      const ratio = sprite.width / sprite.height;
+      let dh = targetH;
+      let dw = dh * ratio;
+      if (dw > maxW) {
+        dw = maxW;
+        dh = dw / ratio;
+      }
+      g.globalAlpha = alpha * a;
+      // 树干底部轻微嵌入盆口泥土中心，不压过前侧盆沿
+      g.drawImage(sprite, -dw * anchorX, -dh + Math.min(3, dh * 0.012), dw, dh);
+      return { dw, dh };
+    };
+
+    let drawn = null;
+    if (t < 0.24) {
+      // 种子 / 初生嫩芽
+      g.globalAlpha = alpha;
+      drawPaintedSprout(g, Math.max(20, baseH * 0.62), pal, isInk);
+      if (t > 0.17) {
+        const blend = clamp((t - 0.17) / 0.07, 0, 1);
+        drawn = drawSpriteFit(spYoung, baseH * 0.85, 0.508, blend * 0.65);
+      }
+    } else if (t < 0.62) {
+      // 小苗 / 小树
+      const youngH = baseH * (0.94 + 0.12 * clamp((t - 0.24) / 0.38, 0, 1));
+      drawn = drawSpriteFit(spYoung, youngH, 0.508, 1);
+    } else if (t < 0.78) {
+      // 小树向开花成树柔和过渡
+      const mix = clamp((t - 0.62) / 0.16, 0, 1);
+      drawSpriteFit(spYoung, baseH * 1.04, 0.508, 1 - mix);
+      drawn = drawSpriteFit(spMature, baseH * 1.06, 0.495, mix);
+    } else {
+      // 繁茂成树 / 结果 / 参天
+      const matureH = baseH * (1.06 + 0.08 * clamp((t - 0.78) / 0.22, 0, 1));
+      drawn = drawSpriteFit(spMature, matureH, 0.495, 1);
+    }
+
+    // 小柠檬树额外在枝叶间点缀柔和手绘柠檬果
+    if (spId === 'lemon' && stage >= 3 && drawn) {
+      const spots = [
+        [-0.22, -0.74], [0.18, -0.78], [-0.08, -0.62],
+        [0.24, -0.58], [-0.26, -0.55], [0.06, -0.84]
+      ];
+      g.globalAlpha = alpha * (isInk ? 0.92 : 0.88);
+      spots.forEach(([sx, sy], i) => {
+        const fx = sx * drawn.dw, fy = sy * drawn.dh;
+        const fr = Math.max(3.2, drawn.dh * 0.022);
+        g.save(); g.translate(fx, fy); g.rotate(i % 2 ? 0.32 : -0.25);
+        const fg = g.createRadialGradient(-fr * 0.25, -fr * 0.25, fr * 0.1, 0, 0, fr * 1.2);
+        fg.addColorStop(0, '#f8e69a'); fg.addColorStop(0.6, '#d9b543'); fg.addColorStop(1, '#9d7c24');
+        g.fillStyle = fg;
+        g.beginPath(); g.ellipse(0, 0, fr * 0.88, fr * 1.18, 0, 0, TAU); g.fill();
+        g.restore();
+      });
+    }
+
+    // 冬季枝顶轻柔落雪点缀
+    if (pal.snow && drawn && t >= 0.35) {
+      const srnd = mulberry32(303);
+      g.globalAlpha = alpha * 0.44;
+      g.fillStyle = 'rgba(232,242,252,.82)';
+      for (let i = 0; i < 18; i++) {
+        const sx = (srnd() - 0.5) * drawn.dw * 0.72;
+        const sy = -drawn.dh * (0.62 + srnd() * 0.28);
+        g.beginPath();
+        g.ellipse(sx, sy, 3.5 + srnd() * 5.5, 1.4 + srnd() * 1.8, (srnd() - 0.5) * 0.3, 0, TAU);
+        g.fill();
+      }
+    }
+
+    g.globalAlpha = 1;
+    g.restore();
+    return;
+  }
+
   const allowed = allowedDepth(t);
   const leafRamp = clamp(t * 5.5, 0, 1);
 
@@ -202,7 +339,7 @@ export function drawTreeShape(g, opt) {
   }
   g.globalAlpha = 1;
 
-  const spId = opt.speciesId || (store.S && store.S.species) || 'hope';
+  // (已提前在上方读取 spId)
   function drawOneLeaf(cx, cy, rw, rh, ang) {
     if (spId === 'ginkgo') {
       g.save(); g.translate(cx, cy); g.rotate(ang);
