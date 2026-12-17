@@ -3,7 +3,15 @@
   "appName": "希望小树",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "backgroundColor": "#07090d",
+    "preferredContentMode": "mobile"
   },
   "plugins": {
     "SplashScreen": {

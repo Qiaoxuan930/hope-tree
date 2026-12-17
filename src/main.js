@@ -250,7 +250,35 @@ function bindEvents() {
     else enter();
   });
 
-  document.addEventListener('pointerdown', () => Sound.init(), { once: true });
+  const unlockAudio = () => {
+    if (store.S && store.S.sound !== false) {
+      Sound.init();
+      Sound.resume();
+    }
+  };
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  document.addEventListener('touchend', unlockAudio, { once: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!store.S || !store.S.sound) return;
+    if (document.visibilityState === 'visible') {
+      Sound.setEnabled(true);
+      Sound.resume();
+    } else if (!isFocusRunning()) {
+      Sound.setEnabled(false);
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    if (store.S && store.S.sound) Sound.resume();
+  });
+
+  // iOS 软键盘弹起时把弹窗平滑顶到可视区上方，避免输入框被键盘遮挡
+  if (window.visualViewport) {
+    const syncKb = () => {
+      const kbOpen = window.innerHeight - window.visualViewport.height > 120;
+      el.modal.classList.toggle('kb-up', kbOpen);
+    };
+    window.visualViewport.addEventListener('resize', syncKb);
+  }
 
   let rt = null;
   const onResize = () => { clearTimeout(rt); rt = setTimeout(resize, 120); };

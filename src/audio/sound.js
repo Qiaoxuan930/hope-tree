@@ -28,10 +28,25 @@ export const Sound = {
     this.loopMusic();
     this.started = true;
     this.applyMixer();
+    this.unlock();
     this.resume();
   },
+  unlock() {
+    // iOS Safari / WKWebView 需在用户手势中触发 1 帧静音缓冲才能可靠解锁硬件音频输出
+    if (!this.ac) return;
+    try {
+      const b = this.ac.createBuffer(1, 1, 22050);
+      const s = this.ac.createBufferSource();
+      s.buffer = b;
+      s.connect(this.ac.destination);
+      s.start(0);
+    } catch (e) {}
+  },
   resume() {
-    if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+    if (!this.ac) return;
+    if (this.ac.state === 'suspended' || this.ac.state === 'interrupted') {
+      this.ac.resume().catch(() => {});
+    }
   },
   noise() {
     const ac = this.ac;

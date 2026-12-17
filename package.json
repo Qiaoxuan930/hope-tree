@@ -8,8 +8,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "cap:sync": "vite build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "cap:sync": "vite build && npx cap sync",
+    "cap:sync:android": "vite build && npx cap sync android",
+    "cap:sync:ios": "vite build && npx cap sync ios",
+    "android:open": "npx cap open android",
+    "ios:open": "npx cap open ios"
   },
   "devDependencies": {
     "vite": "^6.2.0"
@@ -21,6 +24,7 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2"

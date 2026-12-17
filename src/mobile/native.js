@@ -14,6 +14,14 @@ const isNative = () => {
   }
 };
 
+const isIOS = () => {
+  try {
+    return Capacitor.getPlatform() === 'ios';
+  } catch (e) {
+    return false;
+  }
+};
+
 export function hapticLight() {
   if (!isNative()) {
     if (navigator.vibrate) navigator.vibrate(10);
@@ -41,25 +49,29 @@ export function hapticSuccess() {
 export function initMobileNative({ onBackButton, onAppStateChange }) {
   if (!isNative()) return;
 
-  // 沉浸式深色状态栏
+  // 沉浸式深色状态栏（setBackgroundColor 为 Android 专属，iOS 跳过避免控制台警告）
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-  StatusBar.setBackgroundColor({ color: '#07090d' }).catch(() => {});
+  if (!isIOS()) {
+    StatusBar.setBackgroundColor({ color: '#07090d' }).catch(() => {});
+  }
   SplashScreen.hide().catch(() => {});
 
-  // Android 实体/手势返回键：关延时回放 -> 关弹窗 -> 双击退出
-  let lastBackTs = 0;
-  App.addListener('backButton', () => {
-    if (onBackButton && onBackButton()) return;
-    const now = Date.now();
-    if (now - lastBackTs < 2000) {
-      App.exitApp();
-    } else {
-      lastBackTs = now;
-      if (onBackButton) onBackButton('warnExit');
-    }
-  });
+  // 仅 Android 监听物理/手势返回键（iOS 禁止 App.exitApp）
+  if (!isIOS()) {
+    let lastBackTs = 0;
+    App.addListener('backButton', () => {
+      if (onBackButton && onBackButton()) return;
+      const now = Date.now();
+      if (now - lastBackTs < 2000) {
+        App.exitApp();
+      } else {
+        lastBackTs = now;
+        if (onBackButton) onBackButton('warnExit');
+      }
+    });
+  }
 
-  // 前后台切换：自动管理音频焦点
+  // 前后台切换：自动管理音频焦点（iOS 切回前台时同时恢复 AudioContext interrupted 状态）
   App.addListener('appStateChange', ({ isActive }) => {
     if (onAppStateChange) onAppStateChange(isActive);
   });
@@ -90,8 +102,19 @@ export async function shareOrSaveCard(canvas, filename, title) {
     }
   }
   return new Promise((resolve) => {
-    canvas.toBlob((blob) => {
+    canvas.toBlob(async (blob) => {
       if (!blob) { resolve(false); return; }
+      // iOS Safari / 添加到主屏幕 PWA：<a download> 不可用，优先调起系统原生分享面板（支持一键“存储图像”）
+      try {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: title || '希望小树' });
+          resolve(true);
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') { resolve(false); return; }
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
