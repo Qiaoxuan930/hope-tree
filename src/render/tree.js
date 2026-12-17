@@ -3,7 +3,7 @@ import { COPY } from '../data/copy.js';
 import { clamp, mulberry32, TAU } from '../core/utils.js';
 import { store, activeGrowth, currentSpecies, seasonKey } from '../core/state.js';
 import { canvasState, makeLayer } from './layout.js';
-import { getGradedTreeSprite } from './artLoader.js';
+import { getGradedTreeSprite, isDaylightView } from './artLoader.js';
 
 export const PALETTE = {
   branchDark: 'rgba(34,25,19,0.55)',
@@ -181,8 +181,9 @@ export function drawTreeShape(g, opt) {
   const isInk = !!opt.isInk;
 
   // 优先使用真实手绘水彩树素材（嫩芽→小树→繁茂成树平滑过渡）
-  const spYoung = getGradedTreeSprite('treeYoung', spId, sea, isInk);
-  const spMature = getGradedTreeSprite('treeMature', spId, sea, isInk);
+  const isDay = !isInk && isDaylightView();
+  const spYoung = getGradedTreeSprite('treeYoung', spId, sea, isInk, isDay);
+  const spMature = getGradedTreeSprite('treeMature', spId, sea, isInk, isDay);
   if (spYoung && spMature) {
     g.save();
     g.translate(ox, oy);

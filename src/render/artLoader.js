@@ -1,9 +1,13 @@
-import { store } from '../core/state.js';
+import { seasonKey, store } from '../core/state.js';
 
 const IMAGES = {};
 const GRADED_CACHE = new Map();
 
 const SOURCES = {
+  springView: './art/season-spring.jpg',
+  summerView: './art/season-summer.jpg',
+  autumnView: './art/season-autumn.jpg',
+  winterView: './art/season-winter.jpg',
   city: './art/bg-city.jpg',
   lighthouse: './art/bg-lighthouse.jpg',
   forest: './art/bg-forest.jpg',
@@ -16,6 +20,29 @@ const SOURCES = {
   cat: './art/cat.png'
 };
 
+const DAY_VIEWS = { springView: 'spring', summerView: 'summer', autumnView: 'autumn', winterView: 'winter' };
+
+export function activeViewArtKey() {
+  const S = store.S;
+  const v = (S && S.view) || 'auto';
+  if (v === 'auto') {
+    const sea = seasonKey();
+    return sea === 'spring' ? 'springView'
+      : sea === 'summer' ? 'summerView'
+      : sea === 'autumn' ? 'autumnView' : 'winterView';
+  }
+  return v;
+}
+
+export function isDaylightView() {
+  return !!DAY_VIEWS[activeViewArtKey()];
+}
+
+export function activeViewSeasonMood() {
+  const k = activeViewArtKey();
+  return DAY_VIEWS[k] || seasonKey();
+}
+
 export function initArtAssets() {
   Object.keys(SOURCES).forEach((key) => {
     const img = new Image();
@@ -24,7 +51,7 @@ export function initArtAssets() {
       if (key === 'wall') store.dirty.bg = true;
       else if (key === 'potClay' || key === 'potCeladon') store.dirty.frame = true;
       else if (key === 'treeYoung' || key === 'treeMature') store.dirty.tree = true;
-      else if (key !== 'cat') store.dirty.sky = true;
+      else if (key !== 'cat') { store.dirty.sky = true; store.dirty.bg = true; }
     };
     img.onerror = () => {};
     img.src = SOURCES[key];
@@ -54,10 +81,11 @@ function rgbToHueSat(r, g, b) {
 /**
  * 为手绘水彩树素材做按树种/季节的 HSV 叶面与花朵重着色 + 夜间烛光融合缓存（保留木质树干本色）
  */
-export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
+export function getGradedTreeSprite(artKey, speciesId, season, isInk, isDay) {
   const img = getArt(artKey);
   if (!img) return null;
-  const cacheKey = `${artKey}|${speciesId}|${season}|${isInk ? 'ink' : 'night'}`;
+  const mode = isInk ? 'ink' : (isDay ? 'day' : 'night');
+  const cacheKey = `${artKey}|${speciesId}|${season}|${mode}`;
   if (GRADED_CACHE.has(cacheKey)) return GRADED_CACHE.get(cacheKey);
 
   const w = img.naturalWidth, h = img.naturalHeight;
@@ -191,23 +219,35 @@ export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
       }
 
       if (!isInk) {
-        // 统一压入室内雨夜暗调，防止白纸原图在深蓝夜窗前发飘
-        r *= 0.86; gr *= 0.87; b *= 0.89;
-        // 左侧蜡烛暖黄受光面
-        const candle = Math.max(0, 1 - u * 1.22) * (0.48 + 0.52 * v);
-        r += 22 * candle;
-        gr += 11 * candle;
-        b -= 7 * candle;
-        // 右侧融入窗夜蓝灰暗部
-        const cool = Math.max(0, u - 0.38) * 1.15;
-        r *= (1 - 0.22 * cool);
-        gr *= (1 - 0.16 * cool);
-        b *= (1 - 0.05 * cool);
-        // 树根贴近花盆泥土处的自然接触压暗
-        if (v > 0.88) {
-          const rootFade = (v - 0.88) / 0.12;
-          const m = 1 - rootFade * 0.28;
-          r *= m; gr *= m; b *= m;
+        if (isDay) {
+          // 明媚四季天光：保留水彩明亮层次，顶部和迎窗侧自带柔和日光感
+          const sun = Math.max(0, 1 - v * 1.1) * (0.4 + 0.6 * u);
+          const warmMul = season === 'summer' ? 1.04 : season === 'spring' ? 1.02 : season === 'autumn' ? 1.03 : 0.98;
+          r *= warmMul; gr *= warmMul; b *= (season === 'winter' ? 1.02 : 0.98);
+          if (season === 'autumn') { r += 18 * sun; gr += 10 * sun; }
+          else if (season === 'winter') { r += 8 * sun; gr += 12 * sun; b += 18 * sun; }
+          else { r += 16 * sun; gr += 14 * sun; b += 6 * sun; }
+          if (v > 0.88) {
+            const rootFade = (v - 0.88) / 0.12;
+            const m = 1 - rootFade * 0.22;
+            r *= m; gr *= m; b *= m;
+          }
+        } else {
+          // 深夜模式：压入室内雨夜暗调 + 左侧蜡烛暖黄受光面
+          r *= 0.86; gr *= 0.87; b *= 0.89;
+          const candle = Math.max(0, 1 - u * 1.22) * (0.48 + 0.52 * v);
+          r += 22 * candle;
+          gr += 11 * candle;
+          b -= 7 * candle;
+          const cool = Math.max(0, u - 0.38) * 1.15;
+          r *= (1 - 0.22 * cool);
+          gr *= (1 - 0.16 * cool);
+          b *= (1 - 0.05 * cool);
+          if (v > 0.88) {
+            const rootFade = (v - 0.88) / 0.12;
+            const m = 1 - rootFade * 0.28;
+            r *= m; gr *= m; b *= m;
+          }
         }
       }
 
@@ -225,11 +265,11 @@ export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
 /**
  * 为室内夜色场景对前景水彩物件（花盆/橘猫）做左侧烛光+右侧夜影融合缓存
  */
-export function getNightBlendedSprite(artKey, darken) {
+export function getNightBlendedSprite(artKey, darken, isDay) {
   const img = getArt(artKey);
   if (!img) return null;
-  const dk = darken == null ? 0.84 : darken;
-  const cacheKey = `fg|${artKey}|${dk}`;
+  const dk = isDay ? 0.96 : (darken == null ? 0.84 : darken);
+  const cacheKey = `fg|${artKey}|${dk}|${isDay ? 'd' : 'n'}`;
   if (GRADED_CACHE.has(cacheKey)) return GRADED_CACHE.get(cacheKey);
 
   const w = img.naturalWidth, h = img.naturalHeight;
@@ -247,15 +287,20 @@ export function getNightBlendedSprite(artKey, darken) {
       const idx = (y * w + x) * 4;
       if (d[idx + 3] < 4) continue;
       const u = x / w;
-      let r = d[idx] * dk, gr = d[idx + 1] * dk, b = d[idx + 2] * (dk + 0.03);
-      const candle = Math.max(0, 1 - u * 1.18) * (0.55 + 0.45 * (1 - v * 0.4));
-      r += 24 * candle;
-      gr += 12 * candle;
-      b -= 6 * candle;
-      const cool = Math.max(0, u - 0.42) * 1.25;
-      r *= (1 - 0.24 * cool);
-      gr *= (1 - 0.18 * cool);
-      b *= (1 - 0.06 * cool);
+      let r = d[idx] * dk, gr = d[idx + 1] * dk, b = d[idx + 2] * (isDay ? dk : dk + 0.03);
+      if (isDay) {
+        const sun = Math.max(0, 1 - v * 0.9) * (0.45 + 0.55 * u);
+        r += 14 * sun; gr += 10 * sun; b += 4 * sun;
+      } else {
+        const candle = Math.max(0, 1 - u * 1.18) * (0.55 + 0.45 * (1 - v * 0.4));
+        r += 24 * candle;
+        gr += 12 * candle;
+        b -= 6 * candle;
+        const cool = Math.max(0, u - 0.42) * 1.25;
+        r *= (1 - 0.24 * cool);
+        gr *= (1 - 0.18 * cool);
+        b *= (1 - 0.06 * cool);
+      }
       d[idx] = Math.max(0, Math.min(255, Math.round(r)));
       d[idx + 1] = Math.max(0, Math.min(255, Math.round(gr)));
       d[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));

@@ -2,7 +2,7 @@ import { hashStr, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { canvasState } from './layout.js';
 import { allowedDepth, getTree, growthT, treeScale } from './tree.js';
-import { getArt, getNightBlendedSprite } from './artLoader.js';
+import { getArt, getNightBlendedSprite, isDaylightView } from './artLoader.js';
 
 export function drawPot(g) {
   const p = canvasState.L.pot;
@@ -20,10 +20,11 @@ export function drawPot(g) {
   g.restore();
 
   const potKind = (store.S && store.S.pot) || 'clay';
+  const isDay = isDaylightView();
   const potSprite = potKind === 'celadon'
-    ? getNightBlendedSprite('potCeladon', 0.85)
+    ? getNightBlendedSprite('potCeladon', 0.85, isDay)
     : potKind === 'clay'
-      ? getNightBlendedSprite('potClay', 0.86)
+      ? getNightBlendedSprite('potClay', 0.86, isDay)
       : null;
 
   if (potSprite) {
@@ -329,7 +330,7 @@ export function drawCat(g) {
   g.fillStyle = 'rgba(0,0,0,.44)';
   g.beginPath(); g.ellipse(0, 0, s * 0.52, s * 0.11, 0, 0, TAU); g.fill();
 
-  const catSprite = getNightBlendedSprite('cat', 0.86);
+  const catSprite = getNightBlendedSprite('cat', 0.86, isDaylightView());
   if (catSprite) {
     const tilt = awake ? Math.sin(time * 2.2) * 0.024 : Math.sin(time * 0.9) * 0.008;
     const drawH = s * 1.32;

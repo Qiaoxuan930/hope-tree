@@ -2,7 +2,7 @@ import { COPY } from '../data/copy.js';
 import { dateKey } from './utils.js';
 
 export const SAVE_KEY = 'hopeTree.save.v1';
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export function newSave() {
   const today = dateKey(new Date());
@@ -43,8 +43,8 @@ export function newSave() {
     festival: null,
     seasonLock: null,
     seasonOwned: [],
-    view: 'city',
-    viewsOwned: ['city'],
+    view: 'auto',
+    viewsOwned: ['auto', 'springView', 'summerView', 'autumnView', 'winterView', 'city'],
     pot: 'clay',
     potsOwned: ['clay'],
     propsOwned: [],
@@ -77,6 +77,7 @@ export function newSave() {
 export function migrateSave(raw) {
   const base = newSave();
   if (!raw || typeof raw !== 'object') return base;
+  const prevV = raw.v || 0;
   const s = Object.assign(base, raw);
   s.v = SCHEMA_VERSION;
 
@@ -102,7 +103,10 @@ export function migrateSave(raw) {
     if (!Array.isArray(s[k])) s[k] = base[k];
   });
 
-  if (s.viewsOwned.indexOf('city') < 0) s.viewsOwned.unshift('city');
+  ['auto', 'springView', 'summerView', 'autumnView', 'winterView', 'city'].forEach((vk) => {
+    if (s.viewsOwned.indexOf(vk) < 0) s.viewsOwned.unshift(vk);
+  });
+  if (prevV < 7 && s.view === 'city') s.view = 'auto';
   if (s.potsOwned.indexOf('clay') < 0) s.potsOwned.unshift('clay');
   if (s.speciesOwned.indexOf('hope') < 0) s.speciesOwned.unshift('hope');
   delete s.card;

@@ -8,10 +8,15 @@ export const CATALOG = {
     { id: 'chime',   name: '玻璃风铃', desc: '透明的，雨天会映出窗灯',   price: 140 }
   ],
   views: [
-    { id: 'city',       name: '雨夜都市', desc: '远处的灯一格一格亮着',       price: 0 },
-    { id: 'lighthouse', name: '海边灯塔', desc: '很慢的光束扫过海面',         price: 70 },
-    { id: 'forest',     name: '雪夜山林', desc: '远山和一排安静的松树',       price: 95 },
-    { id: 'train',      name: '夜间列车', desc: '窗外的树影和路灯慢慢往后退', price: 130 }
+    { id: 'auto',       name: '四季流转', desc: '窗外风景随春夏秋冬自动变化', price: 0 },
+    { id: 'springView', name: '春日花径', desc: '晨光樱树与嫩绿河岸',         price: 0 },
+    { id: 'summerView', name: '盛夏海风', desc: '蓝天白积云与闪光碧海',       price: 0 },
+    { id: 'autumnView', name: '枫林晚霞', desc: '红枫、银杏与暖金落日',       price: 0 },
+    { id: 'winterView', name: '晴雪暖村', desc: '澄澈冬光与雪山暖光小屋',     price: 0 },
+    { id: 'city',       name: '雨夜都市', desc: '深夜远处的灯一格一格亮着',   price: 0 },
+    { id: 'lighthouse', name: '海边灯塔', desc: '夜里很慢的光束扫过海面',     price: 70 },
+    { id: 'forest',     name: '雪夜山林', desc: '深夜远山和一排安静的松树',   price: 95 },
+    { id: 'train',      name: '夜间列车', desc: '夜色里的树影和路灯慢慢后退', price: 130 }
   ],
   pots: [
     { id: 'clay',    name: '粗陶浅盆', desc: '浅口粗陶盆景盆，摸起来糙糙的，很透气', price: 0 },

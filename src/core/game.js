@@ -20,27 +20,27 @@ export function pickWeather(key, sea) {
   const h = hashStr('w:' + key) % 100;
   const s = sea || seasonKey();
   if (s === 'spring') {
-    if (h < 38) return 'petal';
-    if (h < 68) return 'mist';
-    if (h < 86) return 'rain';
-    return 'clear';
-  }
-  if (s === 'summer') {
-    if (h < 40) return 'fireflies';
-    if (h < 66) return 'storm';
-    if (h < 88) return 'stars';
+    if (h < 42) return 'petal';
+    if (h < 68) return 'sunbeam';
+    if (h < 86) return 'mist';
     return 'rain';
   }
+  if (s === 'summer') {
+    if (h < 42) return 'sunbeam';
+    if (h < 72) return 'fireflies';
+    if (h < 90) return 'storm';
+    return 'stars';
+  }
   if (s === 'autumn') {
-    if (h < 42) return 'leaves';
-    if (h < 72) return 'clear';
-    if (h < 90) return 'stars';
+    if (h < 46) return 'leaves';
+    if (h < 76) return 'clear';
+    if (h < 90) return 'sunbeam';
     return 'rain';
   }
   // winter
   if (h < 48) return 'snow';
-  if (h < 78) return 'stars';
-  if (h < 92) return 'clear';
+  if (h < 76) return 'clear';
+  if (h < 92) return 'stars';
   return 'mist';
 }
 

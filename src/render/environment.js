@@ -3,7 +3,7 @@ import { detectFestival } from '../data/festivals.js';
 import { clamp, mulberry32, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { canvasState } from './layout.js';
-import { drawCoverImage, getArt } from './artLoader.js';
+import { activeViewArtKey, activeViewSeasonMood, drawCoverImage, getArt, isDaylightView } from './artLoader.js';
 import { Sound } from '../audio/sound.js';
 
 let cityFar = [], cityNear = [], stars = [], cityLights = [];
@@ -111,14 +111,30 @@ export function drawWall(g) {
   g.fillStyle = fg;
   g.fillRect(0, floorY, W, H - floorY);
 
-  // 窗户四周落到墙面的淡淡天光晕染
+  // 窗户四周落到墙面的天光晕染（明媚四季景时大幅提亮暖意，消除暗室压抑感）
+  const isDay = isDaylightView();
+  const mood = activeViewSeasonMood();
   const wg = g.createRadialGradient(
-    L.win.x + L.win.w * 0.5, L.win.y + L.win.h * 0.45, L.win.w * 0.38,
-    L.win.x + L.win.w * 0.5, L.win.y + L.win.h * 0.45, L.win.w * 0.98
+    L.win.x + L.win.w * 0.5, L.win.y + L.win.h * 0.45, L.win.w * 0.34,
+    L.win.x + L.win.w * 0.5, L.win.y + L.win.h * 0.45, L.win.w * 1.15
   );
-  wg.addColorStop(0, 'rgba(135,165,210,.08)');
-  wg.addColorStop(0.6, 'rgba(100,130,175,.03)');
-  wg.addColorStop(1, 'rgba(0,0,0,0)');
+  if (isDay) {
+    const col0 = mood === 'summer' ? 'rgba(255,240,196,.24)'
+      : mood === 'spring' ? 'rgba(252,232,212,.22)'
+      : mood === 'autumn' ? 'rgba(250,206,154,.22)'
+      : 'rgba(220,234,252,.18)';
+    const col1 = mood === 'summer' ? 'rgba(240,218,168,.10)'
+      : mood === 'spring' ? 'rgba(235,208,188,.08)'
+      : mood === 'autumn' ? 'rgba(228,175,120,.09)'
+      : 'rgba(182,205,232,.07)';
+    wg.addColorStop(0, col0);
+    wg.addColorStop(0.55, col1);
+    wg.addColorStop(1, 'rgba(0,0,0,0)');
+  } else {
+    wg.addColorStop(0, 'rgba(135,165,210,.08)');
+    wg.addColorStop(0.6, 'rgba(100,130,175,.03)');
+    wg.addColorStop(1, 'rgba(0,0,0,0)');
+  }
   g.fillStyle = wg;
   g.fillRect(0, 0, W, H);
 }
@@ -126,37 +142,41 @@ export function drawWall(g) {
 export function drawSky(g) {
   const S = store.S;
   const { x, y, w, h } = canvasState.L.glass;
-  const view = (S && S.view) || 'city';
+  const view = activeViewArtKey();
+  const isDay = isDaylightView();
   const art = getArt(view);
 
   g.save();
   g.beginPath(); g.rect(x, y, w, h); g.clip();
 
   if (art) {
-    // 使用真正的手绘水彩绘本底图 + 轻微天气空气色调染色
+    // 使用真正的手绘水彩绘本底图 + 随日夜/天气自适应的轻柔空气染色
     drawCoverImage(g, art, x, y, w, h);
-    const tint = S.weather === 'snow'
-      ? 'rgba(195,212,235,.16)'
-      : S.weather === 'stars'
-        ? 'rgba(10,18,36,.22)'
-        : S.weather === 'storm'
-          ? 'rgba(10,16,30,.30)'
-          : S.weather === 'petal'
-            ? 'rgba(54,32,48,.14)'
-            : S.weather === 'mist'
-              ? 'rgba(42,56,64,.20)'
-              : S.weather === 'fireflies'
-                ? 'rgba(14,28,32,.18)'
-                : S.weather === 'leaves'
-                  ? 'rgba(42,28,18,.15)'
-                  : S.weather === 'rain'
-                    ? 'rgba(22,34,52,.18)'
-                    : 'rgba(16,24,42,.10)';
-    g.fillStyle = tint;
-    g.fillRect(x, y, w, h);
+    let tint = null;
+    if (isDay) {
+      tint = S.weather === 'storm' ? 'rgba(16,24,42,.34)'
+        : S.weather === 'rain' ? 'rgba(24,36,54,.22)'
+        : S.weather === 'mist' ? 'rgba(226,236,238,.18)'
+        : S.weather === 'stars' || S.weather === 'fireflies' ? 'rgba(14,24,46,.32)'
+        : S.weather === 'sunbeam' ? 'rgba(255,244,205,.07)' : null;
+    } else {
+      tint = S.weather === 'snow' ? 'rgba(195,212,235,.16)'
+        : S.weather === 'stars' ? 'rgba(10,18,36,.22)'
+        : S.weather === 'storm' ? 'rgba(10,16,30,.30)'
+        : S.weather === 'petal' ? 'rgba(54,32,48,.14)'
+        : S.weather === 'mist' ? 'rgba(42,56,64,.20)'
+        : S.weather === 'fireflies' ? 'rgba(14,28,32,.18)'
+        : S.weather === 'leaves' ? 'rgba(42,28,18,.15)'
+        : S.weather === 'rain' ? 'rgba(22,34,52,.18)'
+        : 'rgba(16,24,42,.10)';
+    }
+    if (tint) {
+      g.fillStyle = tint;
+      g.fillRect(x, y, w, h);
+    }
 
-    // 星空/晴夜补一点细腻星点与月晕，雪夜加窗角微霜
-    if (S.weather === 'stars' || S.weather === 'clear') {
+    // 星空/晴夜补一点细腻星点与月晕（明媚晴日天色下不叠星空）
+    if (S.weather === 'stars' || (!isDay && S.weather === 'clear')) {
       const dens = S.weather === 'stars' ? 0.92 : 0.32;
       stars.forEach((s, i) => {
         if (i % 3 !== 0 && dens < 0.7) return;
@@ -165,7 +185,7 @@ export function drawSky(g) {
         g.beginPath(); g.arc(s.x, s.y, s.r * (S.weather === 'stars' ? 1.15 : 0.85), 0, TAU); g.fill();
       });
       g.globalAlpha = 1;
-      if (S.weather === 'clear') {
+      if (!isDay && S.weather === 'clear') {
         const mx = x + w * 0.74, my = y + h * 0.18;
         const mg = g.createRadialGradient(mx, my, 2, mx, my, w * 0.34);
         mg.addColorStop(0, 'rgba(235,240,255,.26)');
@@ -177,7 +197,7 @@ export function drawSky(g) {
     } else if (S.weather === 'snow') {
       const fr = g.createRadialGradient(x + w * 0.5, y + h * 0.5, w * 0.28, x + w * 0.5, y + h * 0.5, h * 0.72);
       fr.addColorStop(0, 'rgba(220,234,250,0)');
-      fr.addColorStop(1, 'rgba(210,228,248,.18)');
+      fr.addColorStop(1, 'rgba(210,228,248,.16)');
       g.fillStyle = fr;
       g.fillRect(x, y, w, h);
     }
@@ -408,14 +428,15 @@ export function drawSky(g) {
 
 export function drawLiveView(g) {
   const S = store.S;
-  const view = (S && S.view) || 'city';
+  const view = activeViewArtKey();
+  const isDay = isDaylightView();
   const { x, y, w, h } = canvasState.L.glass;
   const time = store.time;
   g.save();
   g.beginPath(); g.rect(x, y, w, h); g.clip();
 
-  // 星空/晴夜：呼吸闪烁的星芒 + 偶尔划过的轻流星
-  if (S.weather === 'stars' || S.weather === 'clear') {
+  // 星空/晴夜：呼吸闪烁的星芒 + 偶尔划过的轻流星（明媚晴日时不叠加星光）
+  if (S.weather === 'stars' || (!isDay && S.weather === 'clear')) {
     g.save();
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < stars.length; i += 4) {
@@ -668,6 +689,29 @@ export function drawWeather(g, dt) {
     }
   }
 
+  // 盛夏/春日晴阳：暖金浮尘与斜射日光光晕
+  if (S.weather === 'sunbeam') {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const sg = g.createRadialGradient(gl.x + gl.w * 0.78, gl.y + gl.h * 0.12, 4, gl.x + gl.w * 0.72, gl.y + gl.h * 0.18, gl.w * 0.68);
+    sg.addColorStop(0, 'rgba(255,248,214,.28)');
+    sg.addColorStop(0.45, 'rgba(255,232,168,.10)');
+    sg.addColorStop(1, 'rgba(255,220,140,0)');
+    g.fillStyle = sg;
+    g.fillRect(gl.x, gl.y, gl.w, gl.h);
+    bugsOut.forEach((b, i) => {
+      if (i % 2 !== 0) return;
+      b.ph += dt * 0.9;
+      b.x += Math.sin(b.ph * 0.6) * 6 * dt;
+      b.y -= 5 * dt;
+      if (b.y < gl.y + 8) b.y = gl.y + gl.h - 10;
+      const a = 0.22 + 0.32 * (0.5 + 0.5 * Math.sin(b.ph * 1.4));
+      g.fillStyle = 'rgba(255,248,216,' + a + ')';
+      g.beginPath(); g.arc(b.x, b.y, 1.3 + (i % 3) * 0.6, 0, TAU); g.fill();
+    });
+    g.restore();
+  }
+
   // 春风落英：窗外斜飘的淡粉水彩花瓣
   if (S.weather === 'petal') {
     petalsOut.forEach((p) => {
@@ -878,16 +922,23 @@ export function drawFogStrokes(g, dt) {
 
 export function drawWindowRays(g) {
   const L = canvasState.L, gl = L.glass, S = store.S;
+  const isDay = isDaylightView();
+  const mood = activeViewSeasonMood();
   g.save();
   g.globalCompositeOperation = 'lighter';
-  const alpha = (S && (S.weather === 'stars' || S.weather === 'clear')) ? 0.055 : 0.032;
+  const alpha = isDay
+    ? (S && S.weather === 'sunbeam' ? 0.14 : S && (S.weather === 'rain' || S.weather === 'storm') ? 0.03 : 0.095)
+    : ((S && (S.weather === 'stars' || S.weather === 'clear')) ? 0.055 : 0.032);
+  const rgb = isDay
+    ? (mood === 'summer' ? '255,242,196' : mood === 'autumn' ? '255,214,158' : mood === 'spring' ? '255,240,214' : '228,240,255')
+    : '210,226,255';
   const rg = g.createLinearGradient(gl.x + gl.w * 0.85, gl.y, gl.x + gl.w * 0.12, L.sillY + L.sillH * 2.5);
-  rg.addColorStop(0, 'rgba(210,226,255,' + alpha + ')');
-  rg.addColorStop(0.55, 'rgba(210,226,255,' + (alpha * 0.45) + ')');
-  rg.addColorStop(1, 'rgba(210,226,255,0)');
+  rg.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+  rg.addColorStop(0.55, 'rgba(' + rgb + ',' + (alpha * 0.45) + ')');
+  rg.addColorStop(1, 'rgba(' + rgb + ',0)');
   g.fillStyle = rg;
   g.beginPath();
-  g.moveTo(gl.x + gl.w * 0.45, gl.y);
+  g.moveTo(gl.x + gl.w * 0.42, gl.y);
   g.lineTo(gl.x + gl.w, gl.y);
   g.lineTo(gl.x + gl.w * 0.55, L.sillY + L.sillH * 2.6);
   g.lineTo(gl.x - gl.w * 0.06, L.sillY + L.sillH * 2.2);
@@ -898,6 +949,7 @@ export function drawWindowRays(g) {
 
 export function drawCurtains(g) {
   const L = canvasState.L, time = store.time;
+  const isDay = isDaylightView();
   const { x, y, w, h } = L.win;
   const cw = Math.max(20, w * 0.11);
   const ch = h + L.sillH * 2.8;
@@ -911,9 +963,16 @@ export function drawCurtains(g) {
     const sway = breeze * (side < 0 ? 1 : -0.8);
 
     const cg = g.createLinearGradient(baseX, topY, baseX + inDir * cw * 1.35, topY);
-    cg.addColorStop(0, 'rgba(22,28,40,.82)');
-    cg.addColorStop(0.55, 'rgba(34,42,56,.42)');
-    cg.addColorStop(1, 'rgba(220,228,242,0)');
+    if (isDay) {
+      // 明媚四季窗景下换成轻盈柔和的半透米白纱帘，边缘自然融进墙面
+      cg.addColorStop(0, 'rgba(232,222,204,.16)');
+      cg.addColorStop(0.5, 'rgba(244,236,220,.08)');
+      cg.addColorStop(1, 'rgba(255,250,240,0)');
+    } else {
+      cg.addColorStop(0, 'rgba(22,28,40,.82)');
+      cg.addColorStop(0.55, 'rgba(34,42,56,.42)');
+      cg.addColorStop(1, 'rgba(220,228,242,0)');
+    }
     g.fillStyle = cg;
 
     g.beginPath();

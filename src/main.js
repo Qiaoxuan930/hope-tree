@@ -337,7 +337,7 @@ function boot() {
     wish: (t) => submitWish(t, showReply),
     tree: getTree,
     season: seasonKey,
-    setSeason(k) { store.S.seasonLock = k; store.dirty.tree = true; store.dirty.sky = true; persist(); },
+    setSeason(k) { store.S.seasonLock = k; store.dirty.bg = true; store.dirty.tree = true; store.dirty.sky = true; store.dirty.frame = true; persist(); },
     workshop: panelWorkshop,
     outside: panelOutside,
     focus: panelFocus,

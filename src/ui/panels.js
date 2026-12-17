@@ -342,7 +342,7 @@ export function panelWorkshop(tab) {
     body = '<div class="sec-title" style="margin-top:0">花盆</div><div class="grid2">' + pots + '</div>' +
       '<div class="sec-title">窗台摆件（可点击互动，也会引来不同访客）</div><div class="grid2">' + props + '</div>';
   } else if (cur === 'season') {
-    const wKeys = ['petal', 'mist', 'fireflies', 'storm', 'leaves', 'clear', 'snow', 'stars', 'rain'];
+    const wKeys = ['petal', 'mist', 'sunbeam', 'fireflies', 'storm', 'leaves', 'clear', 'snow', 'stars', 'rain'];
     const weatherRow = '<div class="sec-title" style="margin-top:0">窗外天色（每 3 小时随季轮换，也可随时切换）</div>' +
       '<div class="weather-grid">' + wKeys.map((wk) => {
         const w = COPY.weather[wk], on = S.weather === wk;
@@ -410,7 +410,7 @@ export function panelWorkshop(tab) {
         if (S.glimmers < v.price) { toast('还需要 ' + (v.price - S.glimmers) + ' 颗微光。'); return; }
         S.glimmers -= v.price; S.viewsOwned.push(id);
       }
-      S.view = id; store.dirty.sky = true; persist(); refreshHud(); Sound.chime();
+      S.view = id; store.dirty.bg = true; store.dirty.sky = true; store.dirty.tree = true; store.dirty.frame = true; persist(); refreshHud(); Sound.chime();
       toast('窗外换成了「' + v.name + '」。', true); panelWorkshop('view');
     });
   });
@@ -467,10 +467,10 @@ export function panelWorkshop(tab) {
         S.glimmers -= CONFIG.price.season; S.seasonOwned.push(k);
       }
       S.seasonLock = k === realSeason() ? null : k;
-      const seasonDefaultWeather = { spring: 'petal', summer: 'fireflies', autumn: 'leaves', winter: 'snow' };
+      const seasonDefaultWeather = { spring: 'petal', summer: 'sunbeam', autumn: 'leaves', winter: 'snow' };
       if (!S.weatherLock) setWeather(seasonDefaultWeather[k] || 'clear', false);
-      store.dirty.tree = true; store.dirty.sky = true; persist(); refreshHud();
-      toast('树换成了' + COPY.seasons[k].tag + '的样子。', true); Sound.chime(); panelWorkshop('season');
+      store.dirty.bg = true; store.dirty.tree = true; store.dirty.sky = true; store.dirty.frame = true; persist(); refreshHud();
+      toast('窗外换成了' + COPY.seasons[k].name + '天的样子。', true); Sound.chime(); panelWorkshop('season');
     });
   });
   document.querySelectorAll('[data-sp]').forEach((node) => {

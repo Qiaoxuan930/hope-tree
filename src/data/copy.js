@@ -3,12 +3,13 @@ import { CATALOG } from './catalog.js';
 export const COPY = {
   ...CATALOG,
   weather: {
-    petal:     { label: '落英', season: '春', line: '风里有花瓣飘过。' },
-    mist:      { label: '轻雾', season: '春', line: '玻璃蒙了一层薄雾。' },
+    petal:     { label: '落英', season: '春', line: '暖风里有花瓣飘过。' },
+    mist:      { label: '轻雾', season: '春', line: '晨雾轻轻浮在窗外。' },
+    sunbeam:   { label: '晴阳', season: '夏', line: '阳光晒得窗台暖烘烘的。' },
     fireflies: { label: '萤夜', season: '夏', line: '草丛边亮起几点萤火。' },
     storm:     { label: '远雷', season: '夏', line: '远处滚过一声闷雷。' },
     leaves:    { label: '落叶', season: '秋', line: '秋风卷着几片黄叶。' },
-    clear:     { label: '明月', season: '秋', line: '云散了，月色很清。' },
+    clear:     { label: '晴空', season: '秋', line: '云散了，天色很清亮。' },
     snow:      { label: '落雪', season: '冬', line: '窗外安静地下着雪。' },
     stars:     { label: '星空', season: '冬', line: '夜很凉，星星特别亮。' },
     rain:      { label: '小雨', season: '常', line: '雨声很轻。' }
