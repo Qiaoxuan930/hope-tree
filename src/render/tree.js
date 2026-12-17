@@ -235,6 +235,48 @@ export function drawTreeShape(g, opt) {
       drawn = drawSpriteFit(spMature, matureH, 0.495, 1);
     }
 
+    // 春季繁花点缀（让春季和夏季的树一眼就能分辨）
+    if ((sea === 'spring' || spId === 'sakura') && drawn && t >= 0.35) {
+      const blooms = [
+        [-0.24, -0.78], [0.16, -0.84], [-0.04, -0.89], [0.28, -0.72],
+        [-0.32, -0.58], [0.08, -0.68], [-0.14, -0.62], [0.24, -0.54],
+        [-0.18, -0.86], [0.02, -0.76], [0.32, -0.62], [-0.26, -0.46]
+      ];
+      const count = t >= 0.65 ? blooms.length : 6;
+      for (let i = 0; i < count; i++) {
+        const [bx, by] = blooms[i];
+        const fx = bx * drawn.dw, fy = by * drawn.dh;
+        const fr = Math.max(2.6, drawn.dh * (spId === 'sakura' ? 0.02 : 0.017));
+        g.globalAlpha = alpha * (isInk ? 0.88 : 0.84);
+        g.fillStyle = spId === 'sakura' ? '#f9d5e2' : '#f4cdd6';
+        for (let p = 0; p < 5; p++) {
+          const ang = (p / 5) * TAU + i * 0.4;
+          g.beginPath();
+          g.ellipse(fx + Math.cos(ang) * fr * 0.65, fy + Math.sin(ang) * fr * 0.65, fr * 0.56, fr * 0.38, ang, 0, TAU);
+          g.fill();
+        }
+        g.fillStyle = '#f2d99a';
+        g.beginPath(); g.arc(fx, fy, fr * 0.34, 0, TAU); g.fill();
+      }
+    }
+
+    // 秋季柿子/暖果点缀（红金秋树挂满小暖果）
+    if (sea === 'autumn' && spId === 'hope' && drawn && t >= 0.42) {
+      const fruits = [
+        [-0.22, -0.72], [0.20, -0.76], [-0.06, -0.62], [0.26, -0.56],
+        [-0.28, -0.52], [0.08, -0.82], [-0.14, -0.80]
+      ];
+      g.globalAlpha = alpha * (isInk ? 0.92 : 0.9);
+      fruits.forEach(([sx, sy]) => {
+        const fx = sx * drawn.dw, fy = sy * drawn.dh;
+        const fr = Math.max(3.2, drawn.dh * 0.02);
+        const fg = g.createRadialGradient(fx - fr * 0.3, fy - fr * 0.3, fr * 0.15, fx, fy, fr);
+        fg.addColorStop(0, '#f7b278'); fg.addColorStop(0.6, '#d96f3c'); fg.addColorStop(1, '#984122');
+        g.fillStyle = fg;
+        g.beginPath(); g.arc(fx, fy, fr, 0, TAU); g.fill();
+      });
+    }
+
     // 小柠檬树额外在枝叶间点缀柔和手绘柠檬果
     if (spId === 'lemon' && stage >= 3 && drawn) {
       const spots = [
@@ -254,19 +296,7 @@ export function drawTreeShape(g, opt) {
       });
     }
 
-    // 冬季枝顶轻柔落雪点缀
-    if (pal.snow && drawn && t >= 0.35) {
-      const srnd = mulberry32(303);
-      g.globalAlpha = alpha * 0.44;
-      g.fillStyle = 'rgba(232,242,252,.82)';
-      for (let i = 0; i < 18; i++) {
-        const sx = (srnd() - 0.5) * drawn.dw * 0.72;
-        const sy = -drawn.dh * (0.62 + srnd() * 0.28);
-        g.beginPath();
-        g.ellipse(sx, sy, 3.5 + srnd() * 5.5, 1.4 + srnd() * 1.8, (srnd() - 0.5) * 0.3, 0, TAU);
-        g.fill();
-      }
-    }
+    // 冬季枝叶积雪已直接在 getGradedTreeSprite 真实叶缘像素上渲染，此处不再贴几何圆片
 
     g.globalAlpha = 1;
     g.restore();
@@ -540,7 +570,15 @@ export function drawFallingPetals(g, dt) {
   if (!S) return;
   const sp = S.species || 'hope';
   const sea = seasonKey();
-  const autoKind = sp === 'sakura' ? 'sakura' : sp === 'ginkgo' ? 'ginkgo' : (sp === 'hope' && sea === 'autumn') ? 'autumn' : null;
+  const autoKind = sp === 'sakura'
+    ? 'sakura'
+    : sp === 'ginkgo'
+      ? 'ginkgo'
+      : (sp === 'hope' && sea === 'autumn')
+        ? 'autumn'
+        : (sp === 'hope' && sea === 'spring')
+          ? 'blossom'
+          : null;
   const L = canvasState.L;
   if (autoKind && activeGrowth() >= 40 && petals.length < 7 && Math.random() < 0.032) {
     const k = treeScale();

@@ -11,7 +11,7 @@ import {
   fetchRandomBottle, formatTimeAgo, isOnlineBottlesEnabled,
   reportBottle, sendBottleOnline, warmBottle
 } from '../core/bottlesApi.js';
-import { castBottle, checkAchievements, giveLetter, matchVisitorRecipes, pendingEcho, pickEvent, recordVisitor, rollDay, submitWish, summonByRecipe } from '../core/game.js';
+import { castBottle, checkAchievements, giveLetter, matchVisitorRecipes, pendingEcho, pickEvent, pickWeather, recordVisitor, rollDay, setWeather, submitWish, summonByRecipe, weatherSlotKey } from '../core/game.js';
 import { Sound } from '../audio/sound.js';
 import { canvasState } from '../render/layout.js';
 import { buildTree, drawTreeShape, stageIndex, treePal, treeScale } from '../render/tree.js';
@@ -135,7 +135,7 @@ export function panelWish(tab) {
     '<span class="mood' + (S.mood === m.id ? ' on' : '') + '" data-mood="' + m.id + '">' + m.label + '</span>'
   ).join('');
   const prompts = COPY.prompts.slice(0, 4).map((p) => '<span data-prompt="' + esc(p) + '">' + esc(p) + '</span>').join('');
-  openSheet('明天想要什么', '一个小小的、做得到的盼头就好。不用宏大，不用积极。',
+  openSheet('明天想要什么', '记一件明天想做的小事。',
     tabsHtml + '<div class="moods">' + moodsHtml + '</div>' +
     '<textarea id="wishInput" maxlength="' + CONFIG.maxWishLength + '" placeholder="比如：明天想吃一顿热的"></textarea>' +
     '<div class="wish-foot"><span class="counter"><b id="wishCount">0</b>/' + CONFIG.maxWishLength + '</span>' +
@@ -307,7 +307,7 @@ function ornSvg(id) {
 export function panelWorkshop(tab) {
   const S = store.S, cur = tab || 'orn';
   const tabsHtml = '<div class="tabs">' +
-    [['orn', '挂饰'], ['view', '窗景'], ['sill', '窗台'], ['season', '季节'], ['forest', '温室']].map(([k, lb]) =>
+    [['orn', '挂饰'], ['view', '窗景'], ['sill', '窗台'], ['season', '季候'], ['forest', '温室']].map(([k, lb]) =>
       '<button class="tab' + (cur === k ? ' on' : '') + '" data-stab="' + k + '">' + lb + '</button>'
     ).join('') + '</div>';
 
@@ -342,12 +342,23 @@ export function panelWorkshop(tab) {
     body = '<div class="sec-title" style="margin-top:0">花盆</div><div class="grid2">' + pots + '</div>' +
       '<div class="sec-title">窗台摆件（可点击互动，也会引来不同访客）</div><div class="grid2">' + props + '</div>';
   } else if (cur === 'season') {
-    body = '<div class="season-row">' + Object.keys(COPY.seasons).map((k) => {
-      const s = COPY.seasons[k], on = seasonKey() === k;
-      const unlocked = k === realSeason() || S.seasonOwned.indexOf(k) >= 0;
-      return '<div class="season' + (on ? ' on' : '') + (unlocked ? '' : ' locked') + '" data-season="' + k + '">' +
-        '<div class="nm">' + s.name + '</div><div class="lb">' + (on ? '当季' : unlocked ? '可切换' : CONFIG.price.season + ' 微光') + '</div></div>';
-    }).join('') + '</div><p class="tip" style="margin-top:16px">默认跟随真实月份，也可以用微光留住喜欢的季节。</p>';
+    const wKeys = ['rain', 'snow', 'clear', 'stars'];
+    const weatherRow = '<div class="sec-title" style="margin-top:0">窗外天色（每 3 小时自然变化，也可随时切换）</div>' +
+      '<div class="season-row">' + wKeys.map((wk) => {
+        const w = COPY.weather[wk], on = S.weather === wk;
+        return '<div class="season' + (on ? ' on' : '') + '" data-weather="' + wk + '">' +
+          '<div class="nm">' + w.label + '</div><div class="lb">' + (on ? (S.weatherLock ? '已固定' : '当前') : '切换') + '</div></div>';
+      }).join('') + '</div>' +
+      (S.weatherLock ? '<div style="margin-top:8px;text-align:right"><button class="mini-btn plain" id="btnWeatherAuto" style="padding:5px 11px;font-size:11.5px">恢复跟随自然天色</button></div>' : '');
+
+    body = weatherRow +
+      '<div class="sec-title">四季（树叶、花果与落雪随季变化）</div>' +
+      '<div class="season-row">' + Object.keys(COPY.seasons).map((k) => {
+        const s = COPY.seasons[k], on = seasonKey() === k;
+        const unlocked = k === realSeason() || S.seasonOwned.indexOf(k) >= 0;
+        return '<div class="season' + (on ? ' on' : '') + (unlocked ? '' : ' locked') + '" data-season="' + k + '">' +
+          '<div class="nm">' + s.name + '</div><div class="lb">' + (on ? s.tag : unlocked ? s.tag : CONFIG.price.season + ' 微光') + '</div></div>';
+      }).join('') + '</div><p class="tip" style="margin-top:14px">默认跟随真实月份，切换季节时窗外天色也会跟着呼应。</p>';
   } else if (cur === 'forest') {
     const canArchive = S.growth >= CONFIG.maxGrowth;
     const archiveBox = canArchive
@@ -367,7 +378,7 @@ export function panelWorkshop(tab) {
     body = archiveBox + '<div class="grid2">' + spCards + '</div>' + savedList;
   }
 
-  openSheet('窗边布置', '所有物品都用微光在游戏里慢慢换，没有内购墙。',
+  openSheet('窗边布置', '用微光换点窗边小物。',
     tabsHtml + body + '<p class="tip" style="margin-top:18px;text-align:center">手里的微光：<b style="color:#9e533e">' + S.glimmers + '</b></p>');
 
   document.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => panelWorkshop(b.dataset.stab)));
@@ -429,6 +440,23 @@ export function panelWorkshop(tab) {
       persist(); refreshHud(); panelWorkshop('sill');
     });
   });
+  document.querySelectorAll('[data-weather]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const wk = node.dataset.weather;
+      setWeather(wk, true);
+      toast('窗外换成了' + COPY.weather[wk].label + '。', true);
+      Sound.chime();
+      panelWorkshop('season');
+    });
+  });
+  const autoW = $('#btnWeatherAuto');
+  if (autoW) autoW.addEventListener('click', () => {
+    const w = pickWeather(weatherSlotKey(), seasonKey());
+    setWeather(w, false);
+    toast('已恢复跟随自然天色。');
+    Sound.chime();
+    panelWorkshop('season');
+  });
   document.querySelectorAll('[data-season]').forEach((node) => {
     node.addEventListener('click', () => {
       const k = node.dataset.season;
@@ -439,6 +467,8 @@ export function panelWorkshop(tab) {
         S.glimmers -= CONFIG.price.season; S.seasonOwned.push(k);
       }
       S.seasonLock = k === realSeason() ? null : k;
+      const seasonDefaultWeather = { spring: 'clear', summer: 'stars', autumn: 'clear', winter: 'snow' };
+      if (!S.weatherLock) setWeather(seasonDefaultWeather[k] || 'clear', false);
       store.dirty.tree = true; store.dirty.sky = true; persist(); refreshHud();
       toast('树换成了' + COPY.seasons[k].tag + '的样子。', true); Sound.chime(); panelWorkshop('season');
     });
@@ -724,7 +754,7 @@ export function panelShare(tab) {
 }
 
 export function panelPrivacy(onAccept) {
-  openSheet('隐私与漂流瓶说明', '在推开这扇窗之前，有几句很短的话想告诉你：',
+  openSheet('隐私与漂流瓶说明', '存档与联网说明',
     '<div style="font-size:13px;line-height:1.95;color:#4a3e33">' +
     '1. 你的小树、盼头日记、轻待办和存档均<b>仅保存在你自己的设备本地</b>，无需账号登录。<br>' +
     '2. 只有当你主动在「树洞」使用<b>匿名漂流瓶</b>功能时，才会发送你写下的那句匿名短句（不含任何个人身份信息），如遇不适内容可随时一键举报屏蔽。<br>' +
@@ -844,7 +874,7 @@ export function panelFocus() {
     '<span class="val" id="mv_' + k + '">' + Math.round((m[k] || 0) * 100) + '%</span></div>'
   ).join('');
 
-  openSheet('陪你一会儿', 'Lo-fi 音乐盒 + 专注助眠计时。结束后掉落微光，并引来窗边访客。',
+  openSheet('陪你一会儿', '放点白噪音和轻音乐，定个时间。',
     '<div class="sec-title" style="margin-top:0">Lo-fi 音乐盒曲风</div><div class="season-row">' + styleCards + '</div>' +
     '<div class="sec-title">专注 / 助眠计时</div><div class="preset-row">' +
     [5, 15, 25, 45].map((n) => '<button class="season" data-fmin="' + n + '"><div class="nm">' + n + '</div><div class="lb">分钟</div></button>').join('') +
@@ -892,7 +922,7 @@ export function panelStats() {
     week += '<div class="season' + (on ? ' on' : '') + '"><div class="nm" style="font-size:12px">' +
       '日一二三四五六'[d.getDay()] + '</div><div class="lb">' + (on ? '来过' : '—') + '</div></div>';
   }
-  openSheet('这棵树上的数字', '只给你自己看。它们不评价你，只是记着。',
+  openSheet('这棵树上的数字', '一路记下来的天数。',
     rows + '<div class="sec-title" style="margin-top:18px">最近七天</div><div class="season-row">' + week + '</div>');
 }
 
@@ -954,7 +984,7 @@ export function panelMenu() {
   $('#mSkip').addEventListener('click', () => {
     const b = parseKey(S.born); b.setDate(b.getDate() - 1);
     S.born = dateKey(b); S.day = dayDiff(S.born, dateKey(new Date())) + 1;
-    S.wateredOn = null; S.wishedOn = null; S.openedOn = null; S.weatherDate = null;
+    S.wateredOn = null; S.wishedOn = null; S.openedOn = null; S.weatherDate = null; S.weatherSlot = null;
     S.lastSeen = dateKey(new Date());
     const r = rollDay();
     refreshHud(); updateButtons(); syncMotes();

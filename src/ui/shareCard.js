@@ -88,5 +88,5 @@ export function drawShareCard(canvas) {
   g.fillText('每天浇一次水，树就长大一点', w / 2, 1108);
   g.font = '400 13px "Noto Serif SC","Songti SC",serif';
   g.fillStyle = 'rgba(74,60,43,.28)';
-  g.fillText('希望小树 · 不劝你，只是陪你', w / 2, 1140);
+  g.fillText('希望小树', w / 2, 1140);
 }

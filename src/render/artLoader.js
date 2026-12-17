@@ -36,8 +36,23 @@ export function getArt(key) {
   return (img && img.complete && img.naturalWidth > 0) ? img : null;
 }
 
+function rgbToHueSat(r, g, b) {
+  const rf = r / 255, gf = g / 255, bf = b / 255;
+  const max = Math.max(rf, gf, bf), min = Math.min(rf, gf, bf);
+  const d = max - min;
+  const sat = max === 0 ? 0 : d / max;
+  let hue = 0;
+  if (d > 0.0001) {
+    if (max === rf) hue = 60 * (((gf - bf) / d) % 6);
+    else if (max === gf) hue = 60 * ((bf - rf) / d + 2);
+    else hue = 60 * ((rf - gf) / d + 4);
+    if (hue < 0) hue += 360;
+  }
+  return { hue, sat };
+}
+
 /**
- * 为手绘水彩树素材做按树种/季节的叶面重着色 + 夜间烛光融合缓存（保留木质树干本色）
+ * 为手绘水彩树素材做按树种/季节的 HSV 叶面与花朵重着色 + 夜间烛光融合缓存（保留木质树干本色）
  */
 export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
   const img = getArt(artKey);
@@ -55,52 +70,127 @@ export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
   try { idata = g.getImageData(0, 0, w, h); } catch (_) { return img; }
   const d = idata.data;
 
+  // 冬季预先按列扫描每个叶片簇的“迎天顶部厚度”，让积雪只自然落在真实水彩叶缘上方（绝不贴假椭圆）
+  let snowMask = null;
+  if (season === 'winter') {
+    snowMask = new Float32Array(w * h);
+    for (let x = 0; x < w; x++) {
+      let run = 0;
+      const capMax = 10 + 5 * Math.sin(x * 0.09) + 3 * Math.cos(x * 0.23);
+      for (let y = 0; y < h; y++) {
+        const idx = (y * w + x) * 4;
+        const a = d[idx + 3];
+        if (a < 45) {
+          run = 0;
+        } else {
+          run++;
+          const v = y / h;
+          if (v < 0.72 && run <= capMax) {
+            const edge = 1 - (run - 1) / capMax;
+            snowMask[y * w + x] = Math.max(0, Math.min(1, edge * edge * (1.08 - v * 0.65)));
+          }
+        }
+      }
+    }
+  }
+
   for (let y = 0; y < h; y++) {
     const v = y / h;
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
       const a = d[idx + 3];
       if (a < 4) continue;
+      const u = x / w;
       let r = d[idx], gr = d[idx + 1], b = d[idx + 2];
       const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
-      const isFoliage = (gr >= r - 6 && gr >= b + 4) && v < 0.88;
+      const { hue, sat } = rgbToHueSat(r, gr, b);
+
+      // HSV 精准分离叶面（含暖橄榄绿/黄绿/青绿）与花朵，严格避开棕褐树干
+      const inTrunkZone = v > 0.66 && Math.abs(u - 0.5) < 0.17;
+      const isFoliage = !inTrunkZone && v < 0.88 && (
+        (hue >= 42 && hue <= 185 && sat >= 0.08) ||
+        (gr >= r - 12 && gr >= b + 6 && lum > 55)
+      );
+      const isBlossom = !inTrunkZone && v < 0.78 && lum > 142 && (hue >= 300 || hue <= 30) && sat < 0.55;
 
       if (isFoliage) {
         if (speciesId === 'sakura') {
-          r = Math.min(255, lum * 1.18 + 26);
-          gr = Math.min(255, lum * 0.85 + 14);
-          b = Math.min(255, lum * 0.96 + 20);
+          r = Math.min(255, lum * 1.24 + 34);
+          gr = Math.min(255, lum * 0.82 + 16);
+          b = Math.min(255, lum * 0.96 + 24);
         } else if (speciesId === 'ginkgo') {
-          r = Math.min(255, lum * 1.24 + 18);
-          gr = Math.min(255, lum * 1.03 + 10);
-          b = Math.min(255, lum * 0.36);
+          r = Math.min(255, lum * 1.32 + 24);
+          gr = Math.min(255, lum * 1.06 + 10);
+          b = lum * 0.26;
         } else if (speciesId === 'lemon') {
-          r *= 0.76;
-          gr = Math.min(255, gr * 0.98);
-          b *= 0.72;
+          r = lum * 0.48;
+          gr = Math.min(255, lum * 1.02 + 8);
+          b = lum * 0.44;
         } else if (speciesId === 'pine') {
-          r = lum * 0.56;
-          gr = lum * 0.84;
-          b = lum * 0.76;
+          r = lum * 0.46;
+          gr = lum * 0.82 + 4;
+          b = lum * 0.78 + 8;
         } else if (speciesId === 'hope') {
-          if (season === 'autumn') {
-            r = Math.min(255, lum * 1.16 + 15);
-            gr = Math.min(255, lum * 0.86 + 6);
-            b = lum * 0.42;
+          if (season === 'spring') {
+            // 春：明快清嫩的芽绿与浅青，生机感强
+            r = Math.min(255, lum * 0.88 + 8);
+            gr = Math.min(255, lum * 1.22 + 18);
+            b = lum * 0.62;
+          } else if (season === 'summer') {
+            // 夏：浓郁饱满的深翠绿与林荫绿
+            r = lum * 0.48;
+            gr = Math.min(255, lum * 1.08 + 10);
+            b = lum * 0.56;
+          } else if (season === 'autumn') {
+            // 秋：整冠转为温暖枫红/焦糖橙金，上半冠偏金黄、深处偏枫红
+            const maple = Math.max(0, Math.min(1, (v - 0.22) * 1.1 + (u - 0.3) * 0.45));
+            r = Math.min(255, lum * (1.36 + maple * 0.08) + 26);
+            gr = Math.min(255, lum * (0.86 - maple * 0.22) + 4);
+            b = lum * 0.24;
           } else if (season === 'winter') {
-            r = lum * 0.80;
-            gr = lum * 0.89;
-            b = Math.min(255, lum * 0.96 + 6);
-          } else if (season === 'spring') {
-            r = Math.min(255, r * 1.03);
-            gr = Math.min(255, gr * 1.06);
-            b *= 0.95;
+            // 冬：清冷褪饱和的霜蓝灰绿，顶冠偏冷银霜色
+            const frost = Math.max(0, 1 - v * 1.55);
+            r = Math.min(255, lum * 0.66 + 16 + frost * 26);
+            gr = Math.min(255, lum * 0.78 + 18 + frost * 28);
+            b = Math.min(255, lum * 0.98 + 26 + frost * 34);
           }
+        }
+      } else if (isBlossom && speciesId === 'hope') {
+        if (season === 'spring') {
+          // 春花更显柔粉明朗
+          r = Math.min(255, lum * 1.18 + 24);
+          gr = Math.min(255, lum * 0.84 + 14);
+          b = Math.min(255, lum * 0.96 + 20);
+        } else if (season === 'summer') {
+          // 夏日收花入绿，变成嫩绿新梢
+          r = lum * 0.62;
+          gr = Math.min(255, lum * 1.08 + 8);
+          b = lum * 0.58;
+        } else if (season === 'autumn') {
+          // 秋日转为暖橘柿红点缀
+          r = Math.min(255, lum * 1.24 + 18);
+          gr = Math.min(255, lum * 0.68);
+          b = lum * 0.26;
+        } else if (season === 'winter') {
+          // 冬日覆为淡冷霜雪白
+          r = Math.min(255, lum * 0.92 + 24);
+          gr = Math.min(255, lum * 0.98 + 26);
+          b = Math.min(255, lum * 1.06 + 32);
+        }
+      }
+
+      // 冬季真实叶缘积雪融合（紧贴水彩叶尖，无任何几何圆片感）
+      if (snowMask && !inTrunkZone) {
+        const sm = snowMask[y * w + x];
+        if (sm > 0.04) {
+          const wSnow = Math.min(0.86, sm * 0.92);
+          r = r * (1 - wSnow) + 236 * wSnow;
+          gr = gr * (1 - wSnow) + 244 * wSnow;
+          b = b * (1 - wSnow) + 252 * wSnow;
         }
       }
 
       if (!isInk) {
-        const u = x / w;
         // 统一压入室内雨夜暗调，防止白纸原图在深蓝夜窗前发飘
         r *= 0.86; gr *= 0.87; b *= 0.89;
         // 左侧蜡烛暖黄受光面
@@ -127,7 +217,7 @@ export function getGradedTreeSprite(artKey, speciesId, season, isInk) {
     }
   }
   g.putImageData(idata, 0, 0);
-  if (GRADED_CACHE.size > 16) GRADED_CACHE.clear();
+  if (GRADED_CACHE.size > 20) GRADED_CACHE.clear();
   GRADED_CACHE.set(cacheKey, cv);
   return cv;
 }

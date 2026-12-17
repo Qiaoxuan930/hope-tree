@@ -18,13 +18,7 @@ export function makeReply(text) {
 }
 
 export function smartReply(text) {
-  const base = makeReply(text);
-  const h = hashStr(text + ':' + dateKey(new Date()));
-  const op = OPENERS[h % OPENERS.length];
-  let cl = CLOSERS[Math.floor(h / 8) % CLOSERS.length];
-  if (base.indexOf(cl.slice(0, 3)) >= 0) cl = CLOSERS[(Math.floor(h / 8) + 1) % CLOSERS.length];
-  if (base.indexOf(cl.slice(0, 3)) >= 0) return op + base;
-  return op + base + cl;
+  return makeReply(text);
 }
 
 export function initAI() {

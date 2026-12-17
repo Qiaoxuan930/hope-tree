@@ -120,11 +120,13 @@ export const Sound = {
     const t = this.ac.currentTime;
     const mood = COPY.moods.find((m) => m.id === S.mood) || COPY.moods[0];
     const m = S.mixer;
-    if (this.rainGain) this.rainGain.gain.setTargetAtTime(0.22 * m.rain * mood.rainMul, t, 0.35);
-    if (this.rainHiGain) this.rainHiGain.gain.setTargetAtTime(0.025 * m.rain * mood.rainMul, t, 0.35);
+    const wRainMul = S.weather === 'rain' ? 1 : S.weather === 'snow' ? 0.06 : 0;
+    const wNightAdd = S.weather === 'rain' ? 0 : 0.16;
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(0.22 * m.rain * mood.rainMul * wRainMul, t, 0.45);
+    if (this.rainHiGain) this.rainHiGain.gain.setTargetAtTime(0.025 * m.rain * mood.rainMul * wRainMul, t, 0.45);
     if (this.fireGain) this.fireGain.gain.setTargetAtTime(0.28 * m.fire, t, 0.35);
     if (this.waveGain) this.waveGain.gain.setTargetAtTime(0.24 * m.wave, t, 0.35);
-    if (this.nightGain) this.nightGain.gain.setTargetAtTime(0.14 * m.night, t, 0.35);
+    if (this.nightGain) this.nightGain.gain.setTargetAtTime(0.14 * Math.min(1, m.night + wNightAdd), t, 0.45);
   },
   note(freq, when, dur, vel, style) {
     const ac = this.ac; if (!ac) return;

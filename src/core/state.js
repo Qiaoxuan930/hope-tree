@@ -23,6 +23,8 @@ export function newSave() {
     streak: 0,
     totalWater: 0,
     weatherDate: null,
+    weatherSlot: null,
+    weatherLock: null,
     weather: 'rain',
     eventDate: null,
     event: 'none',

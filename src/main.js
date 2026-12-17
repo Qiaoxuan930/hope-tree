@@ -183,6 +183,8 @@ function bindEvents() {
     persist(); refreshHud();
   });
   el.menu.addEventListener('click', () => panelMenu());
+  const weatherEl = document.querySelector('.weather-line');
+  if (weatherEl) weatherEl.addEventListener('click', () => { panelWorkshop('season'); Sound.chime(); });
 
   document.querySelectorAll('[data-panel]').forEach((b) => {
     b.addEventListener('click', () => {

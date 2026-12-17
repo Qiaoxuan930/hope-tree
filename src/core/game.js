@@ -11,14 +11,47 @@ import { burst, startWaterFx, syncMotes } from '../render/effects.js';
 import { refreshHud, showCoach, toast, updateButtons } from '../ui/hud.js';
 import { hapticLight, hapticMedium, hapticSuccess } from '../mobile/native.js';
 
-export function pickWeather(key) {
+export function weatherSlotKey(d) {
+  const dt = d || new Date();
+  return dateKey(dt) + ':' + Math.floor(dt.getHours() / 3);
+}
+
+export function pickWeather(key, sea) {
   const h = hashStr('w:' + key) % 100;
-  const m = new Date().getMonth() + 1;
-  const snow = (m <= 2 || m >= 11) ? 18 : 3;
-  if (h < snow) return 'snow';
-  if (h < snow + 36) return 'rain';
-  if (h < snow + 68) return 'stars';
-  return 'clear';
+  const s = sea || seasonKey();
+  if (s === 'winter') {
+    if (h < 45) return 'snow';
+    if (h < 72) return 'stars';
+    if (h < 90) return 'clear';
+    return 'rain';
+  }
+  if (s === 'spring') {
+    if (h < 28) return 'rain';
+    if (h < 64) return 'clear';
+    return 'stars';
+  }
+  if (s === 'summer') {
+    if (h < 24) return 'rain';
+    if (h < 70) return 'stars';
+    return 'clear';
+  }
+  // autumn
+  if (h < 18) return 'rain';
+  if (h < 60) return 'clear';
+  return 'stars';
+}
+
+export function setWeather(w, lock) {
+  const S = store.S;
+  if (!S) return;
+  S.weather = w;
+  S.weatherLock = lock ? w : null;
+  S.weatherSlot = weatherSlotKey();
+  store.dirty.sky = true;
+  makeWeatherParticles();
+  Sound.applyMixer();
+  persist();
+  refreshHud();
 }
 
 export function pickEvent(key, weather) {
@@ -94,15 +127,23 @@ export function rollDay() {
   const days = dayDiff(S.born, today) + 1;
   if (days > S.day) S.day = days;
 
+  const slot = weatherSlotKey();
   if (S.weatherDate !== today) {
     S.weatherDate = today;
-    S.weather = pickWeather(today);
+    S.weatherSlot = slot;
+    if (!S.weatherLock) S.weather = pickWeather(slot, seasonKey());
     S.event = pickEvent(today, S.weather);
-    if (S.event === 'rainbow') S.weather = 'rain';
+    if (S.event === 'rainbow' && !S.weatherLock) S.weather = 'rain';
     S.eventDone = false;
     store.dirty.sky = true;
     makeWeatherParticles();
+  } else if (!S.weatherLock && S.weatherSlot !== slot) {
+    S.weatherSlot = slot;
+    S.weather = pickWeather(slot, seasonKey());
+    store.dirty.sky = true;
+    makeWeatherParticles();
   }
+  Sound.applyMixer();
 
   let newLetter = false;
   if (S.openedOn !== today) {

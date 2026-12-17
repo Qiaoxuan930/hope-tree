@@ -142,16 +142,31 @@ export function drawSky(g) {
     g.fillStyle = tint;
     g.fillRect(x, y, w, h);
 
-    // 星空/晴夜补一点细腻星点
+    // 星空/晴夜补一点细腻星点与月晕，雪夜加窗角微霜
     if (S.weather === 'stars' || S.weather === 'clear') {
-      const dens = S.weather === 'stars' ? 0.75 : 0.28;
+      const dens = S.weather === 'stars' ? 0.92 : 0.32;
       stars.forEach((s, i) => {
         if (i % 3 !== 0 && dens < 0.7) return;
         g.globalAlpha = s.a * dens;
-        g.fillStyle = '#eaf0ff';
-        g.beginPath(); g.arc(s.x, s.y, s.r * 0.9, 0, TAU); g.fill();
+        g.fillStyle = '#eef4ff';
+        g.beginPath(); g.arc(s.x, s.y, s.r * (S.weather === 'stars' ? 1.15 : 0.85), 0, TAU); g.fill();
       });
       g.globalAlpha = 1;
+      if (S.weather === 'clear') {
+        const mx = x + w * 0.74, my = y + h * 0.18;
+        const mg = g.createRadialGradient(mx, my, 2, mx, my, w * 0.34);
+        mg.addColorStop(0, 'rgba(235,240,255,.26)');
+        mg.addColorStop(0.35, 'rgba(195,212,240,.10)');
+        mg.addColorStop(1, 'rgba(195,212,240,0)');
+        g.fillStyle = mg;
+        g.beginPath(); g.arc(mx, my, w * 0.34, 0, TAU); g.fill();
+      }
+    } else if (S.weather === 'snow') {
+      const fr = g.createRadialGradient(x + w * 0.5, y + h * 0.5, w * 0.28, x + w * 0.5, y + h * 0.5, h * 0.72);
+      fr.addColorStop(0, 'rgba(220,234,250,0)');
+      fr.addColorStop(1, 'rgba(210,228,248,.18)');
+      g.fillStyle = fr;
+      g.fillRect(x, y, w, h);
     }
 
     // 玻璃微反光与顶部窗框投影
