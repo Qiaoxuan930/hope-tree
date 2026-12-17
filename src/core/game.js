@@ -19,26 +19,29 @@ export function weatherSlotKey(d) {
 export function pickWeather(key, sea) {
   const h = hashStr('w:' + key) % 100;
   const s = sea || seasonKey();
-  if (s === 'winter') {
-    if (h < 45) return 'snow';
-    if (h < 72) return 'stars';
-    if (h < 90) return 'clear';
-    return 'rain';
-  }
   if (s === 'spring') {
-    if (h < 28) return 'rain';
-    if (h < 64) return 'clear';
-    return 'stars';
-  }
-  if (s === 'summer') {
-    if (h < 24) return 'rain';
-    if (h < 70) return 'stars';
+    if (h < 38) return 'petal';
+    if (h < 68) return 'mist';
+    if (h < 86) return 'rain';
     return 'clear';
   }
-  // autumn
-  if (h < 18) return 'rain';
-  if (h < 60) return 'clear';
-  return 'stars';
+  if (s === 'summer') {
+    if (h < 40) return 'fireflies';
+    if (h < 66) return 'storm';
+    if (h < 88) return 'stars';
+    return 'rain';
+  }
+  if (s === 'autumn') {
+    if (h < 42) return 'leaves';
+    if (h < 72) return 'clear';
+    if (h < 90) return 'stars';
+    return 'rain';
+  }
+  // winter
+  if (h < 48) return 'snow';
+  if (h < 78) return 'stars';
+  if (h < 92) return 'clear';
+  return 'mist';
 }
 
 export function setWeather(w, lock) {
@@ -65,11 +68,11 @@ export function pickEvent(key, weather) {
   if (h < 27 && w === 'rain') return 'rainbow';
 
   const pool = [];
-  if (w === 'rain' || props.indexOf('milk') >= 0) pool.push('cat', 'cat');
-  if (w === 'rain') pool.push('sparrow', 'sparrow');
-  if (w === 'clear' || w === 'stars') pool.push('owl', 'owl');
-  if (w === 'stars' || eq.indexOf('bell') >= 0 || eq.indexOf('chime') >= 0) pool.push('firefly', 'firefly');
-  if (props.indexOf('vinyl') >= 0 || h % 2 === 0) pool.push('plane');
+  if (w === 'rain' || w === 'mist' || props.indexOf('milk') >= 0) pool.push('cat', 'cat');
+  if (w === 'rain' || w === 'mist' || w === 'storm') pool.push('sparrow', 'sparrow');
+  if (w === 'clear' || w === 'stars' || w === 'leaves') pool.push('owl', 'owl');
+  if (w === 'fireflies' || w === 'stars' || eq.indexOf('bell') >= 0 || eq.indexOf('chime') >= 0) pool.push('firefly', 'firefly');
+  if (props.indexOf('vinyl') >= 0 || w === 'petal' || h % 2 === 0) pool.push('plane');
   if (w === 'snow') pool.push('snowman', 'snowman', 'snowman');
   if (!pool.length) pool.push('cat', 'sparrow', 'owl', 'plane');
   if (h < 82) return pool[hashStr('v:' + key) % pool.length];
@@ -325,9 +328,9 @@ export function matchVisitorRecipes() {
   const props = S.propsEquipped || [], eq = S.equipped || [], m = S.mixer || {};
   const matched = [];
   if (S.candleOn !== false && props.indexOf('milk') >= 0) matched.push('cat');
-  if (S.weather === 'rain' && S.candleOn === false) matched.push('sparrow');
-  if (S.view === 'forest' || ((S.weather === 'stars' || S.weather === 'clear') && S.candleOn === false)) matched.push('owl');
-  if ((eq.indexOf('bell') >= 0 || eq.indexOf('chime') >= 0) && (m.night || 0) >= 0.2) matched.push('firefly');
+  if ((S.weather === 'rain' || S.weather === 'mist' || S.weather === 'storm') && S.candleOn === false) matched.push('sparrow');
+  if (S.view === 'forest' || ((S.weather === 'stars' || S.weather === 'clear' || S.weather === 'leaves') && S.candleOn === false)) matched.push('owl');
+  if (S.weather === 'fireflies' || ((eq.indexOf('bell') >= 0 || eq.indexOf('chime') >= 0) && (m.night || 0) >= 0.2)) matched.push('firefly');
   if (props.indexOf('vinyl') >= 0 && (S.musicStyle === 'guitar' || S.musicStyle === 'radio')) matched.push('plane');
   if (S.weather === 'snow' || (seasonKey() === 'winter' && S.candleOn !== false)) matched.push('snowman');
   return matched;

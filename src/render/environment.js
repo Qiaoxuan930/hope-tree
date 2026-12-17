@@ -4,9 +4,12 @@ import { clamp, mulberry32, TAU } from '../core/utils.js';
 import { store } from '../core/state.js';
 import { canvasState } from './layout.js';
 import { drawCoverImage, getArt } from './artLoader.js';
+import { Sound } from '../audio/sound.js';
 
 let cityFar = [], cityNear = [], stars = [], cityLights = [];
 let drops = [], flakes = [], clouds = [], streaks = [];
+let petalsOut = [], bugsOut = [], leavesOut = [], mistBands = [];
+let lightning = { a: 0, next: 9 };
 let meteor = null;
 export const fogStrokes = [];
 
@@ -136,9 +139,19 @@ export function drawSky(g) {
       ? 'rgba(195,212,235,.16)'
       : S.weather === 'stars'
         ? 'rgba(10,18,36,.22)'
-        : S.weather === 'rain'
-          ? 'rgba(22,34,52,.18)'
-          : 'rgba(16,24,42,.1)';
+        : S.weather === 'storm'
+          ? 'rgba(10,16,30,.30)'
+          : S.weather === 'petal'
+            ? 'rgba(54,32,48,.14)'
+            : S.weather === 'mist'
+              ? 'rgba(42,56,64,.20)'
+              : S.weather === 'fireflies'
+                ? 'rgba(14,28,32,.18)'
+                : S.weather === 'leaves'
+                  ? 'rgba(42,28,18,.15)'
+                  : S.weather === 'rain'
+                    ? 'rgba(22,34,52,.18)'
+                    : 'rgba(16,24,42,.10)';
     g.fillStyle = tint;
     g.fillRect(x, y, w, h);
 
@@ -527,9 +540,42 @@ export function makeWeatherParticles() {
   const g = canvasState.L.glass;
   const rnd = mulberry32(1234);
   drops = []; flakes = []; clouds = []; streaks = [];
+  petalsOut = []; bugsOut = []; leavesOut = []; mistBands = [];
   for (let i = 0; i < 150; i++) {
     const z = 0.35 + rnd() * 0.65;
     drops.push({ x: g.x + rnd() * g.w, y: g.y + rnd() * g.h, z, len: (7 + rnd() * 16) * z, spd: (330 + rnd() * 260) * z });
+  }
+  for (let i = 0; i < 34; i++) {
+    petalsOut.push({
+      x: g.x + rnd() * g.w, y: g.y + rnd() * g.h,
+      r: 2.8 + rnd() * 3.4, spd: 22 + rnd() * 26, vx: -18 - rnd() * 24,
+      ph: rnd() * TAU, rot: rnd() * TAU, vr: (rnd() - 0.5) * 2.4,
+      c: i % 3 === 0 ? '#f8dce4' : (i % 3 === 1 ? '#f2c1cf' : '#e8a8bc'),
+      a: 0.45 + rnd() * 0.38
+    });
+  }
+  for (let i = 0; i < 22; i++) {
+    bugsOut.push({
+      x: g.x + g.w * (0.08 + rnd() * 0.84), y: g.y + g.h * (0.34 + rnd() * 0.58),
+      vx: (rnd() - 0.5) * 14, vy: (rnd() - 0.5) * 10,
+      ph: rnd() * TAU, spd: 1.2 + rnd() * 1.8, r: 1.8 + rnd() * 2.2
+    });
+  }
+  for (let i = 0; i < 26; i++) {
+    leavesOut.push({
+      x: g.x + rnd() * g.w, y: g.y + rnd() * g.h,
+      r: 3.8 + rnd() * 4.2, spd: 34 + rnd() * 36, vx: -30 - rnd() * 38,
+      ph: rnd() * TAU, rot: rnd() * TAU, vr: (rnd() - 0.5) * 3.2,
+      c: ['#d4883e', '#c66832', '#dfaa49', '#b5522c'][i % 4],
+      a: 0.52 + rnd() * 0.34
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    mistBands.push({
+      x: g.x + rnd() * g.w, y: g.y + g.h * (0.42 + i * 0.1),
+      w: g.w * (0.55 + rnd() * 0.45), h: g.h * (0.11 + rnd() * 0.08),
+      spd: (4 + rnd() * 7) * (i % 2 ? 1 : -1), a: 0.08 + rnd() * 0.06
+    });
   }
   for (let i = 0; i < 74; i++) {
     // 三层景深雪花：0 远景细雪 / 1 中景柔光雪团 / 2 近景六角结晶
@@ -571,31 +617,151 @@ export function drawWeather(g, dt) {
     g.beginPath(); g.ellipse(c.x, c.y, c.w * 0.6, c.w * 0.22, 0, 0, TAU); g.fill();
   });
 
-  if (S.weather === 'rain') {
+  if (S.weather === 'rain' || S.weather === 'storm') {
+    const isStorm = S.weather === 'storm';
+    const spdMul = isStorm ? 1.38 : 1;
+    const slant = isStorm ? 0.2 : 0.11;
     g.lineCap = 'round';
     drops.forEach((d) => {
-      d.y += d.spd * dt;
-      d.x -= d.spd * 0.11 * dt;
+      d.y += d.spd * spdMul * dt;
+      d.x -= d.spd * slant * dt;
       if (d.y > gl.y + gl.h + 20) { d.y = gl.y - 20; d.x = gl.x + Math.random() * gl.w; }
       if (d.x < gl.x - 10) d.x = gl.x + gl.w + 8;
-      g.strokeStyle = 'rgba(205,222,244,' + (0.06 + d.z * 0.16) + ')';
-      g.lineWidth = 0.6 + d.z * 0.9;
-      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - d.len * 0.16, d.y + d.len); g.stroke();
+      g.strokeStyle = 'rgba(205,222,244,' + ((0.06 + d.z * 0.16) * (isStorm ? 1.25 : 1)) + ')';
+      g.lineWidth = (0.6 + d.z * 0.9) * (isStorm ? 1.1 : 1);
+      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - d.len * (isStorm ? 0.25 : 0.16), d.y + d.len * (isStorm ? 1.15 : 1)); g.stroke();
     });
     const mg = g.createLinearGradient(0, gl.y + gl.h * 0.72, 0, gl.y + gl.h);
     mg.addColorStop(0, 'rgba(190,206,228,0)');
-    mg.addColorStop(1, 'rgba(190,206,228,.10)');
+    mg.addColorStop(1, isStorm ? 'rgba(180,200,226,.15)' : 'rgba(190,206,228,.10)');
     g.fillStyle = mg;
     g.fillRect(gl.x, gl.y + gl.h * 0.72, gl.w, gl.h * 0.28);
 
     streaks.forEach((s) => {
-      s.y += s.spd * dt;
+      s.y += s.spd * (isStorm ? 1.45 : 1) * dt;
       if (s.y > gl.y + gl.h) { s.y = gl.y - s.len; s.x = gl.x + Math.random() * gl.w; }
-      g.strokeStyle = 'rgba(226,238,252,' + s.a + ')';
+      g.strokeStyle = 'rgba(226,238,252,' + (s.a * (isStorm ? 1.35 : 1)) + ')';
       g.lineWidth = 1.4;
       g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x, s.y + s.len); g.stroke();
       g.fillStyle = 'rgba(230,240,255,' + (s.a * 1.6) + ')';
       g.beginPath(); g.arc(s.x, s.y + s.len, 1.5, 0, TAU); g.fill();
+    });
+
+    // 夏夜远雷：偶发柔和云层片状远闪 + 低频闷雷
+    if (isStorm) {
+      lightning.next -= dt;
+      if (lightning.next <= 0) {
+        lightning.a = 1;
+        lightning.next = 11 + Math.random() * 12;
+        setTimeout(() => Sound.thunder(), 550);
+      }
+      if (lightning.a > 0.01) {
+        lightning.a = Math.max(0, lightning.a - dt * 2.2);
+        const pulse = lightning.a > 0.65 ? (lightning.a - 0.4) : (lightning.a * 0.55);
+        const lg = g.createRadialGradient(gl.x + gl.w * 0.68, gl.y + gl.h * 0.14, 10, gl.x + gl.w * 0.5, gl.y + gl.h * 0.2, gl.w * 0.9);
+        lg.addColorStop(0, 'rgba(222,235,255,' + (0.38 * pulse) + ')');
+        lg.addColorStop(0.55, 'rgba(175,198,238,' + (0.16 * pulse) + ')');
+        lg.addColorStop(1, 'rgba(150,175,220,0)');
+        g.fillStyle = lg;
+        g.fillRect(gl.x, gl.y, gl.w, gl.h * 0.7);
+      }
+    }
+  }
+
+  // 春风落英：窗外斜飘的淡粉水彩花瓣
+  if (S.weather === 'petal') {
+    petalsOut.forEach((p) => {
+      p.ph += dt * 1.8;
+      p.x += (p.vx + Math.sin(p.ph) * 18) * dt;
+      p.y += p.spd * dt;
+      p.rot += p.vr * dt;
+      if (p.y > gl.y + gl.h + 12) { p.y = gl.y - 10; p.x = gl.x + Math.random() * (gl.w + 40); }
+      if (p.x < gl.x - 16) p.x = gl.x + gl.w + 12;
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(p.rot);
+      g.globalAlpha = p.a;
+      g.fillStyle = p.c;
+      g.beginPath();
+      g.moveTo(-p.r, 0);
+      g.quadraticCurveTo(0, -p.r * 0.72, p.r, -p.r * 0.12);
+      g.quadraticCurveTo(p.r * 0.65, 0, p.r, p.r * 0.12);
+      g.quadraticCurveTo(0, p.r * 0.72, -p.r, 0);
+      g.closePath();
+      g.fill();
+      g.restore();
+    });
+  }
+
+  // 春夜轻雾：低空缓慢流动的乳白水雾带 + 极轻毛毛细雨
+  if (S.weather === 'mist') {
+    mistBands.forEach((m) => {
+      m.x += m.spd * dt;
+      if (m.x - m.w * 0.5 > gl.x + gl.w) m.x = gl.x - m.w * 0.4;
+      if (m.x + m.w * 0.5 < gl.x) m.x = gl.x + gl.w + m.w * 0.4;
+      const mg = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.w * 0.58);
+      mg.addColorStop(0, 'rgba(218,230,236,' + m.a + ')');
+      mg.addColorStop(1, 'rgba(218,230,236,0)');
+      g.fillStyle = mg;
+      g.beginPath(); g.ellipse(m.x, m.y, m.w * 0.58, m.h, 0, 0, TAU); g.fill();
+    });
+    g.lineCap = 'round';
+    for (let i = 0; i < Math.min(48, drops.length); i++) {
+      const d = drops[i];
+      d.y += d.spd * 0.52 * dt;
+      d.x -= d.spd * 0.04 * dt;
+      if (d.y > gl.y + gl.h + 10) { d.y = gl.y - 10; d.x = gl.x + Math.random() * gl.w; }
+      g.strokeStyle = 'rgba(210,226,238,' + (0.04 + d.z * 0.08) + ')';
+      g.lineWidth = 0.65;
+      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - 1, d.y + d.len * 0.65); g.stroke();
+    }
+  }
+
+  // 夏夜萤火：窗外树影草丛间缓缓呼吸闪烁的暖绿金萤火虫
+  if (S.weather === 'fireflies') {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    bugsOut.forEach((b) => {
+      b.ph += dt * b.spd;
+      b.x += (b.vx + Math.sin(b.ph * 0.7) * 14) * dt;
+      b.y += (b.vy + Math.cos(b.ph * 0.55) * 10) * dt;
+      if (b.x < gl.x + 8) { b.x = gl.x + 8; b.vx = Math.abs(b.vx); }
+      if (b.x > gl.x + gl.w - 8) { b.x = gl.x + gl.w - 8; b.vx = -Math.abs(b.vx); }
+      if (b.y < gl.y + gl.h * 0.25) { b.y = gl.y + gl.h * 0.25; b.vy = Math.abs(b.vy); }
+      if (b.y > gl.y + gl.h - 14) { b.y = gl.y + gl.h - 14; b.vy = -Math.abs(b.vy); }
+      const glow = Math.pow(0.5 + 0.5 * Math.sin(b.ph), 2);
+      const rad = b.r * (3.2 + glow * 2.5);
+      const fg = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad);
+      fg.addColorStop(0, 'rgba(240,255,180,' + (0.18 + glow * 0.72) + ')');
+      fg.addColorStop(0.45, 'rgba(198,242,126,' + (0.08 + glow * 0.34) + ')');
+      fg.addColorStop(1, 'rgba(180,235,110,0)');
+      g.fillStyle = fg;
+      g.beginPath(); g.arc(b.x, b.y, rad, 0, TAU); g.fill();
+    });
+    g.restore();
+  }
+
+  // 秋风落叶：窗外随秋风翻滚掠过的枫红与金黄落叶
+  if (S.weather === 'leaves') {
+    leavesOut.forEach((lf) => {
+      lf.ph += dt * 2.1;
+      lf.x += (lf.vx + Math.sin(lf.ph) * 26) * dt;
+      lf.y += lf.spd * dt;
+      lf.rot += lf.vr * dt;
+      if (lf.y > gl.y + gl.h + 14) { lf.y = gl.y - 12; lf.x = gl.x + Math.random() * (gl.w + 60); }
+      if (lf.x < gl.x - 18) lf.x = gl.x + gl.w + 14;
+      g.save();
+      g.translate(lf.x, lf.y);
+      g.rotate(lf.rot);
+      g.globalAlpha = lf.a;
+      g.fillStyle = lf.c;
+      g.beginPath();
+      g.moveTo(-lf.r, 0);
+      g.quadraticCurveTo(0, -lf.r * 0.72, lf.r, 0);
+      g.quadraticCurveTo(0, lf.r * 0.72, -lf.r, 0);
+      g.closePath();
+      g.fill();
+      g.restore();
     });
   }
 

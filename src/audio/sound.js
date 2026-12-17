@@ -120,8 +120,12 @@ export const Sound = {
     const t = this.ac.currentTime;
     const mood = COPY.moods.find((m) => m.id === S.mood) || COPY.moods[0];
     const m = S.mixer;
-    const wRainMul = S.weather === 'rain' ? 1 : S.weather === 'snow' ? 0.06 : 0;
-    const wNightAdd = S.weather === 'rain' ? 0 : 0.16;
+    const wRainMul = S.weather === 'storm' ? 1.28
+      : S.weather === 'rain' ? 1
+      : S.weather === 'mist' ? 0.28
+      : S.weather === 'snow' ? 0.05 : 0;
+    const wNightAdd = (S.weather === 'rain' || S.weather === 'storm') ? 0
+      : (S.weather === 'leaves' || S.weather === 'petal') ? 0.24 : 0.16;
     if (this.rainGain) this.rainGain.gain.setTargetAtTime(0.22 * m.rain * mood.rainMul * wRainMul, t, 0.45);
     if (this.rainHiGain) this.rainHiGain.gain.setTargetAtTime(0.025 * m.rain * mood.rainMul * wRainMul, t, 0.45);
     if (this.fireGain) this.fireGain.gain.setTargetAtTime(0.28 * m.fire, t, 0.35);
@@ -261,6 +265,18 @@ export const Sound = {
     src.start(t); src.stop(t + 1.2);
     this.note(587.33, t + 0.12, 1.6, 0.05);
     this.note(880.0, t + 0.3, 1.8, 0.04);
+  },
+  thunder() {
+    const ac = this.ac; if (!ac || !this.enabled) return;
+    const t = ac.currentTime + 0.05;
+    const src = ac.createBufferSource(); src.buffer = this.noise();
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 145; lp.Q.value = 0.8;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 2.5);
   },
   meow() {
     const ac = this.ac; if (!ac || !this.enabled) return;

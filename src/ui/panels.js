@@ -342,12 +342,12 @@ export function panelWorkshop(tab) {
     body = '<div class="sec-title" style="margin-top:0">花盆</div><div class="grid2">' + pots + '</div>' +
       '<div class="sec-title">窗台摆件（可点击互动，也会引来不同访客）</div><div class="grid2">' + props + '</div>';
   } else if (cur === 'season') {
-    const wKeys = ['rain', 'snow', 'clear', 'stars'];
-    const weatherRow = '<div class="sec-title" style="margin-top:0">窗外天色（每 3 小时自然变化，也可随时切换）</div>' +
-      '<div class="season-row">' + wKeys.map((wk) => {
+    const wKeys = ['petal', 'mist', 'fireflies', 'storm', 'leaves', 'clear', 'snow', 'stars', 'rain'];
+    const weatherRow = '<div class="sec-title" style="margin-top:0">窗外天色（每 3 小时随季轮换，也可随时切换）</div>' +
+      '<div class="weather-grid">' + wKeys.map((wk) => {
         const w = COPY.weather[wk], on = S.weather === wk;
         return '<div class="season' + (on ? ' on' : '') + '" data-weather="' + wk + '">' +
-          '<div class="nm">' + w.label + '</div><div class="lb">' + (on ? (S.weatherLock ? '已固定' : '当前') : '切换') + '</div></div>';
+          '<div class="nm">' + w.label + '</div><div class="lb">' + (on ? (S.weatherLock ? w.season + ' · 固定' : w.season + ' · 当前') : w.season) + '</div></div>';
       }).join('') + '</div>' +
       (S.weatherLock ? '<div style="margin-top:8px;text-align:right"><button class="mini-btn plain" id="btnWeatherAuto" style="padding:5px 11px;font-size:11.5px">恢复跟随自然天色</button></div>' : '');
 
@@ -467,7 +467,7 @@ export function panelWorkshop(tab) {
         S.glimmers -= CONFIG.price.season; S.seasonOwned.push(k);
       }
       S.seasonLock = k === realSeason() ? null : k;
-      const seasonDefaultWeather = { spring: 'clear', summer: 'stars', autumn: 'clear', winter: 'snow' };
+      const seasonDefaultWeather = { spring: 'petal', summer: 'fireflies', autumn: 'leaves', winter: 'snow' };
       if (!S.weatherLock) setWeather(seasonDefaultWeather[k] || 'clear', false);
       store.dirty.tree = true; store.dirty.sky = true; persist(); refreshHud();
       toast('树换成了' + COPY.seasons[k].tag + '的样子。', true); Sound.chime(); panelWorkshop('season');

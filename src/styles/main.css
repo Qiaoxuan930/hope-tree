@@ -352,6 +352,7 @@ body{
 }
 .sec-title::after{content:'';flex:1;height:1px;background:rgba(72,56,40,.12)}
 .season-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.weather-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .season{
   padding:10px 4px 8px;border-radius:6px;text-align:center;cursor:pointer;
   border:1px solid rgba(72,56,40,.15);background:rgba(255,252,245,.48);
